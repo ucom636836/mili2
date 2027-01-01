@@ -45,7 +45,9 @@ const clips={
   19897:{card:'19897.jpg',idle:'19900.gif',strike:'19902.gif',charge:'19898.jpg',ult:'19899.gif'},
   7694348:{card:'19906.jpg',preview:'19907.jpg',idle:'19908.gif',guard:'19894.jpg',windup:'19909.jpg',strike:'19910.gif',charge:'19895.jpg',ult:'19896.gif'},
   7703646:{idle:'19903.gif',charge:'19904.jpg',ult:'19905.gif'},
-  7341472:{card:'19911.jpg',idle:'19912.jpg',ult:'19915.gif'}
+  7341472:{card:'19911.jpg',preview:'19912.jpg',idle:'19913.gif',ult:'19915.gif'},
+  7350912:{card:'19917.jpg',preview:'19918.jpg',idle:'19919.gif',charge:'19920.jpg',ult:'19921.gif'},
+  7695782:{card:'19923.jpg',idle:'19924.gif'}
 }
 function media(file){
   return 'motion/'+file
