@@ -88,3 +88,8 @@ header{height:52px;flex-wrap:nowrap;padding:0}.tabs{width:auto;order:0}.tabs but
 #arena:has(.health) #right .mon{top:10%}
 #arena:has(.health) #left .sprite{top:2%}
 @media(max-width:720px){#right .mon{background-position:5% 22%}}
+.portrait{width:100%;height:100%;object-fit:cover;object-position:50% 3%;display:block}
+.art .portrait{position:absolute;left:-4%;width:104%}
+.mirror{transform:scaleX(-1)}
+#arena:has(.health) .art .portrait{top:9%;height:91%;object-position:50% 6%}
+.tile:last-child .portrait{transform:scale(1.8);transform-origin:50% 8%}

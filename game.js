@@ -8,7 +8,8 @@ const heroes=[
   [7694348,'銀角',275,48,32,'銀河衝擊'],
   [7350912,'曙光',255,53,28,'曙光裂空'],
   [7368960,'夜刃',240,56,24,'夜刃斬擊'],
-  [7341472,'紫曜',260,51,31,'紫曜光輪']
+  [7341472,'紫曜',260,51,31,'紫曜光輪'],
+  [19897,'初光',255,54,27,'十字星光線']
 ]
 const $=id=>document.getElementById(id), dialog=document.querySelector('dialog')
 let pair=[heroes[0],monsters[0]],multi=false,pick=0,playing=false,busy=false,turn,units,wins,epoch=0
@@ -40,10 +41,38 @@ function popup(title,body,action,fn){
   dialog.showModal()
 }
 $('help').onclick=()=>popup('三戰兩勝','超人先手，每回合選一招。<br>普攻或防禦可獲得1 格能量。<br>防禦可減免下次普攻 60% 或必殺 30% 的傷害，效果不疊加。<br>集滿 3 格，施放 1.8 倍傷害的必殺技。<br><br>超人 A / S / D　怪獸 J / K / L<br>也可以用 1 / 2 / 3 出招。','知道了')
-function sprite(id){
+const clips={
+  19897:{card:'19897.jpg',idle:'19900.gif',strike:'19902.gif',charge:'19898.jpg',ult:'19899.gif'},
+  7694348:{card:'19906.jpg',idle:'19894.jpg',charge:'19895.jpg',ult:'19896.gif'},
+  7703646:{idle:'19903.gif'}
+}
+function media(file){
+  return 'motion/'+file
+}
+function sprite(id,card=false){
+  const file=card?clips[id]?.card:clips[id]?.idle
+  if(file)return `<img class="portrait" alt="" draggable="false" src="${media(file)}">`
   return `<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
 }
 function frame(n){
+  const id=pair[0][0],clip=clips[id]
+  if(clip){
+    const art=$('left').querySelector('.art')
+    const file=[clip.idle,clip.idle,clip.strike,clip.charge,clip.ult,clip.ult][n]
+    if(file||id===19897){
+      const url=media(file||clip.idle)
+      let img=art.querySelector('img')
+      if(!img){
+        img=new Image()
+        img.className='portrait'
+        art.replaceChildren(img)
+      }
+      if(img.getAttribute('src')!==url)img.src=url
+      img.classList.toggle('mirror',id===19897||n<2)
+      return
+    }
+    if(!art.querySelector('.sprite'))art.innerHTML=`<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
+  }
   const s=$('left').querySelector('.sprite')
   s.style.backgroundPosition=String(n%3*50)+'% '+(n>2?100:0)+'%'
   s.style.transform='translateX(-50%) scaleX('+([7695782,7368960].includes(pair[0][0])&&n>=4?-1:1)+')'
@@ -64,7 +93,7 @@ function choose(i=0){
   render()
   const list=i?monsters:heroes
   $('controls').innerHTML=`<div class="bar"><b>選擇${i?'怪獸':'超人'}</b><small>必殺技　${pair[i][5]}</small></div>
-  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp)':''}">${i?'':sprite(id)}<span>${name}</span></button>`).join('')}</div>
+  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp)':''}">${i?'':sprite(id,true)}<span>${name}</span></button>`).join('')}</div>
   <div class="row">${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
   document.querySelectorAll('.tile').forEach((el,j)=>el.onclick=()=>{fx();pair[i]=list[j];choose(i)})
   if(i)$('back').onclick=()=>choose()
@@ -112,7 +141,7 @@ async function move(j){
   $('status').textContent=a.name+' · '+['普攻','防禦',a.ult][j]
   a.en=special?0:Math.min(3,a.en+1)
   let [src,dst]=turn?[$('right'),$('left')]:[$('left'),$('right')]
-  if(!turn)frame(j===1?3:2)
+  if(!turn)frame(j===1?(clips[pair[0][0]]?.charge?1:3):special?1:2)
   if(j===1){
     a.guard=true;fx(230,.3,800)
     src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
@@ -133,7 +162,7 @@ async function move(j){
     dst.animate([{filter:'brightness(3)'},{filter:'none'}],380)
     $('arena').animate([0,-6,5,-3,0].map(x=>({transform:'translateX('+x+'px)'})),220)
   }
-  hud();await sleep(520)
+  hud();await sleep(!turn&&special&&clips[pair[0][0]]?.ult?1250:520)
   if(token!==epoch)return
   $('damage').textContent=''
   frame(1)
