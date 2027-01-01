@@ -1,5 +1,9 @@
 const monsters=[["embraspine","焰脊巨龍",260,52,28,"蒼焰吐息"],["trihydra","三首金雷龍",245,56,24,"三重雷擊"],["lumimoth","鱗光天蛾",210,48,22,"鱗粉風暴"],["ironwyrm","鋼甲機龍",255,50,34,"零度冷凍砲"],["crystalord","星晶魔龍",235,58,25,"晶簇光束"],["galewing","赤翼風神",225,55,22,"音爆俯衝"],["spikeshell","棘甲背龍",275,46,36,"尖刺翻滾"],["abyssweb","深淵巨蛛",235,50,27,"天羅絲網"],["dustdemon","微塵甲魔",250,57,26,"微塵光線"],["islandape","島嶼巨猿",265,54,27,"雷霆巨拳"]];
 const heroes=[
+  [19941,'冰翼',240,57,25,'雙極螺旋砲'],
+  [19938,'鋼印',270,49,32,'鋼印光線'],
+  [19946,'晶刃',255,53,29,'晶核閃擊'],
+  [7368960,'夜刃',240,56,24,'夜刃斬擊'],
   [7360191,'蒼電',250,54,26,'蒼電奔流'],
   [7703646,'雷霆',265,50,30,'雷霆破空'],
   [7701531,'星環',235,57,24,'星環脈衝'],
@@ -7,7 +11,6 @@ const heroes=[
   [7695782,'赤焰',230,59,22,'赤焰風暴'],
   [7694348,'銀角',275,48,32,'銀河衝擊'],
   [7350912,'曙光',255,53,28,'曙光裂空'],
-  [7368960,'夜刃',240,56,24,'夜刃斬擊'],
   [7341472,'紫曜',260,51,31,'紫曜光輪'],
   [19897,'初光',255,54,27,'十字星光線']
 ]
@@ -42,6 +45,11 @@ function popup(title,body,action,fn){
 }
 $('help').onclick=()=>popup('三戰兩勝','超人先手，每回合選一招。<br>普攻或防禦可獲得1 格能量。<br>防禦可減免下次普攻 60% 或必殺 30% 的傷害，效果不疊加。<br>集滿 3 格，施放 1.8 倍傷害的必殺技。<br><br>超人 A / S / D　怪獸 J / K / L<br>也可以用 1 / 2 / 3 出招。','知道了')
 const clips={
+  7360191:{idle:'19931.gif'},
+  7368960:{card:'19934.jpg',preview:'19934.jpg',idle:'19935.gif',charge:'19936.jpg',ult:'19937.gif'},
+  19938:{card:'19938.jpg',idle:'19939.gif',ult:'19940.gif'},
+  19941:{card:'19941.jpg',preview:'19942.jpg',idle:'19943.gif',charge:'19944.jpg',ult:'19945.gif'},
+  19946:{card:'19946.jpg',preview:'19947.jpg',idle:'19948.gif',guard:'19950.gif'},
   19897:{card:'19897.jpg',idle:'19900.gif',strike:'19902.gif',charge:'19898.jpg',ult:'19899.gif'},
   7694348:{card:'19906.jpg',preview:'19907.jpg',idle:'19908.gif',guard:'19894.jpg',windup:'19909.jpg',strike:'19910.gif',charge:'19895.jpg',ult:'19896.gif'},
   7703646:{idle:'19903.gif',charge:'19904.jpg',ult:'19905.gif'},
@@ -62,7 +70,7 @@ function frame(n){
   if(clip){
     const art=$('left').querySelector('.art')
     const file=[clip.preview||clip.idle,clip.idle,clip.strike,clip.charge,clip.ult,clip.ult,clip.guard||clip.idle,clip.windup][n]
-    if(file){
+    if(file||id<70000){
       const url=media(file||clip.idle)
       let img=art.querySelector('img')
       if(!img){
@@ -79,6 +87,18 @@ function frame(n){
   const s=$('left').querySelector('.sprite')
   s.style.backgroundPosition=String(n%3*50)+'% '+(n>2?100:0)+'%'
   s.style.transform='translateX(-50%) scaleX('+([7695782,7368960].includes(pair[0][0])&&n>=4?-1:1)+')'
+}
+function stats(){
+  try{return JSON.parse(localStorage.getItem('mili2.results')||'[]')}catch{return []}
+}
+function record(){
+  const entry={hero:pair[0][1],monster:pair[1][1],score:wins.join(' : '),mode:multi?'同機':'單人'}
+  try{localStorage.setItem('mili2.results',JSON.stringify([entry,...stats()].slice(0,10)))}catch{}
+}
+function historyPanel(){
+  const rows=stats()
+  popup('最近 10 場',rows.length?'':'完成一場三戰兩勝後，這裡會顯示比分。','返回')
+  dialog.querySelector('p').innerText=rows.length?rows.map(r=>[r.mode,r.hero,r.score,r.monster].join('　')).join('\n'):dialog.querySelector('p').innerText
 }
 function render(){
   $('solo').classList.toggle('active',!multi)
@@ -97,8 +117,9 @@ function choose(i=0){
   const list=i?monsters:heroes
   $('controls').innerHTML=`<div class="bar"><b>選擇${i?'怪獸':'超人'}</b><small>必殺技　${pair[i][5]}</small></div>
   <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp)':''}">${i?'':sprite(id,true)}<span>${name}</span></button>`).join('')}</div>
-  <div class="row">${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
+  <div class="row"><button id="history">戰績</button>${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
   document.querySelectorAll('.tile').forEach((el,j)=>el.onclick=()=>{fx();pair[i]=list[j];choose(i)})
+  $('history').onclick=historyPanel
   if(i)$('back').onclick=()=>choose()
   $('go').onclick=()=>{fx(400,.18,850);if(multi&&!i)choose(1);else start()}
 }
@@ -181,6 +202,7 @@ async function move(j){
   if(!b.hp){
     wins[turn]++
     const end=wins[turn]===2
+    if(end)record()
     $('status').textContent=wins.join(' : ')
     fx(390,.5,end?1200:780)
     popup(a.name+(end?' 奪冠！':' 拿下一局！'),wins.join('　:　'),end?'重新選角':'下一局',end?()=>choose():round)

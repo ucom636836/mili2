@@ -93,3 +93,21 @@ header{height:52px;flex-wrap:nowrap;padding:0}.tabs{width:auto;order:0}.tabs but
 .mirror{transform:scaleX(-1)}
 #arena:has(.health) .art .portrait{top:9%;height:91%;object-position:50% 6%}
 .tile:last-child .portrait{transform:scale(1.8);transform-origin:50% 8%}
+
+.grid{grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+.tile{min-width:0;width:100%}
+.tile:nth-child(4):not(.mon) .portrait{transform:scale(1.7);transform-origin:50% 8%}
+@media(max-width:960px){
+.grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tile{aspect-ratio:1.22}
+.tile span{font-size:12px;padding-bottom:2px}
+}
+@media(max-width:420px){
+.tile{aspect-ratio:1}
+.row button{font-size:14px;padding:11px 10px}
+}
+@media(max-height:550px) and (orientation:landscape){
+.grid{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:3px}
+.tile{aspect-ratio:1}
+.tile span{font-size:10px}
+}
