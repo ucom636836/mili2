@@ -43,8 +43,9 @@ function popup(title,body,action,fn){
 $('help').onclick=()=>popup('三戰兩勝','超人先手，每回合選一招。<br>普攻或防禦可獲得1 格能量。<br>防禦可減免下次普攻 60% 或必殺 30% 的傷害，效果不疊加。<br>集滿 3 格，施放 1.8 倍傷害的必殺技。<br><br>超人 A / S / D　怪獸 J / K / L<br>也可以用 1 / 2 / 3 出招。','知道了')
 const clips={
   19897:{card:'19897.jpg',idle:'19900.gif',strike:'19902.gif',charge:'19898.jpg',ult:'19899.gif'},
-  7694348:{card:'19906.jpg',idle:'19894.jpg',charge:'19895.jpg',ult:'19896.gif'},
-  7703646:{idle:'19903.gif'}
+  7694348:{card:'19906.jpg',preview:'19907.jpg',idle:'19908.gif',guard:'19894.jpg',windup:'19909.jpg',strike:'19910.gif',charge:'19895.jpg',ult:'19896.gif'},
+  7703646:{idle:'19903.gif',charge:'19904.jpg',ult:'19905.gif'},
+  7341472:{card:'19911.jpg',idle:'19912.jpg',ult:'19915.gif'}
 }
 function media(file){
   return 'motion/'+file
@@ -58,8 +59,8 @@ function frame(n){
   const id=pair[0][0],clip=clips[id]
   if(clip){
     const art=$('left').querySelector('.art')
-    const file=[clip.idle,clip.idle,clip.strike,clip.charge,clip.ult,clip.ult][n]
-    if(file||id===19897){
+    const file=[clip.preview||clip.idle,clip.idle,clip.strike,clip.charge,clip.ult,clip.ult,clip.guard||clip.idle,clip.windup][n]
+    if(file){
       const url=media(file||clip.idle)
       let img=art.querySelector('img')
       if(!img){
@@ -68,7 +69,7 @@ function frame(n){
         art.replaceChildren(img)
       }
       if(img.getAttribute('src')!==url)img.src=url
-      img.classList.toggle('mirror',id===19897||n<2)
+      img.classList.toggle('mirror',file!=='19895.jpg'&&file!=='19896.gif')
       return
     }
     if(!art.querySelector('.sprite'))art.innerHTML=`<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
@@ -102,6 +103,11 @@ function choose(i=0){
 $('solo').onclick=()=>{multi=false;choose()}
 $('duo').onclick=()=>{multi=true;choose()}
 function start(){
+  const clip=clips[pair[0][0]]
+  if(clip)for(const file of Object.values(clip)){
+    const img=new Image()
+    img.src=media(file)
+  }
   if(!multi)pair[1]=monsters[Math.floor(Math.random()*monsters.length)]
   wins=[0,0];playing=true;round()
 }
@@ -141,7 +147,11 @@ async function move(j){
   $('status').textContent=a.name+' · '+['普攻','防禦',a.ult][j]
   a.en=special?0:Math.min(3,a.en+1)
   let [src,dst]=turn?[$('right'),$('left')]:[$('left'),$('right')]
-  if(!turn)frame(j===1?(clips[pair[0][0]]?.charge?1:3):special?1:2)
+  if(!turn){
+    const clip=clips[pair[0][0]]
+    if(j===0&&clip?.windup){frame(7);await sleep(120)}
+    if(!special)frame(j===1?(clip?6:3):2)
+  }
   if(j===1){
     a.guard=true;fx(230,.3,800)
     src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
