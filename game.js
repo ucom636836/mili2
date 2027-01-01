@@ -1,0 +1,157 @@
+const monsters=[["embraspine","焰脊巨龍",260,52,28,"蒼焰吐息"],["trihydra","三首金雷龍",245,56,24,"三重雷擊"],["lumimoth","鱗光天蛾",210,48,22,"鱗粉風暴"],["ironwyrm","鋼甲機龍",255,50,34,"零度冷凍砲"],["crystalord","星晶魔龍",235,58,25,"晶簇光束"],["galewing","赤翼風神",225,55,22,"音爆俯衝"],["spikeshell","棘甲背龍",275,46,36,"尖刺翻滾"],["abyssweb","深淵巨蛛",235,50,27,"天羅絲網"],["dustdemon","微塵甲魔",250,57,26,"微塵光線"],["islandape","島嶼巨猿",265,54,27,"雷霆巨拳"]];
+const heroes=[
+  [7360191,'蒼電',250,54,26,'蒼電奔流'],
+  [7703646,'雷霆',265,50,30,'雷霆破空'],
+  [7701531,'星環',235,57,24,'星環脈衝'],
+  [7697935,'金翼',245,55,26,'金翼閃光'],
+  [7695782,'赤焰',230,59,22,'赤焰風暴'],
+  [7694348,'銀角',275,48,32,'銀河衝擊'],
+  [7350912,'曙光',255,53,28,'曙光裂空'],
+  [7368960,'夜刃',240,56,24,'夜刃斬擊'],
+  [7341472,'紫曜',260,51,31,'紫曜光輪']
+]
+const $=id=>document.getElementById(id), dialog=document.querySelector('dialog')
+let pair=[heroes[0],monsters[0]],multi=false,pick=0,playing=false,busy=false,turn,units,wins,epoch=0
+let audio,enabled=true
+function fx(freq=320,duration=.12,end=90){
+  if(!enabled||!window.AudioContext)return
+  try{
+    audio??=new AudioContext()
+    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
+    o.connect(g).connect(audio.destination)
+    o.type='triangle'
+    o.frequency.setValueAtTime(freq,t)
+    o.frequency.exponentialRampToValueAtTime(end,t+duration)
+    g.gain.setValueAtTime(.15,t)
+    g.gain.exponentialRampToValueAtTime(.001,t+duration)
+    o.start();o.stop(t+duration)
+  }catch{}
+}
+function soundIcon(){
+  $('sound').innerHTML='<svg width="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="'+(enabled?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>'
+}
+soundIcon()
+$('sound').onclick=()=>{enabled=!enabled;soundIcon();fx()}
+function popup(title,body,action,fn){
+  if(dialog.open)dialog.close()
+  dialog.querySelector('article').innerHTML=`<h2>${title}</h2><p>${body}</p><div class="row"><button class="primary">${action}</button></div>`
+  dialog.querySelector('button').onclick=()=>{dialog.close();fn?.()}
+  dialog.oncancel=null
+  dialog.showModal()
+}
+$('help').onclick=()=>popup('三戰兩勝','超人先手，每回合選一招。<br>普攻或防禦可獲得1 格能量。<br>防禦可減免下次普攻 60% 或必殺 30% 的傷害，效果不疊加。<br>集滿 3 格，施放 1.8 倍傷害的必殺技。<br><br>超人 A / S / D　怪獸 J / K / L<br>也可以用 1 / 2 / 3 出招。','知道了')
+function sprite(id){
+  return `<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
+}
+function frame(n){
+  const s=$('left').querySelector('.sprite')
+  s.style.backgroundPosition=String(n%3*50)+'% '+(n>2?100:0)+'%'
+  s.style.transform='translateX(-50%) scaleX('+([7695782,7368960].includes(pair[0][0])&&n>=4?-1:1)+')'
+}
+function render(){
+  $('solo').classList.toggle('active',!multi)
+  $('duo').classList.toggle('active',multi)
+  $('solo').disabled=$('duo').disabled=playing
+  $('vs').style.display=playing?'none':''
+  pair.forEach(([id,name,hp,atk,def,ult],i)=>{
+    $(i?'right':'left').innerHTML=(i?`<div class="art mon" style="background-image:url(images/${id}.webp)"></div>`:`<div class="art">${sprite(id)}</div>`)+(playing?'':`<div class="info"><div class="tag">${i?multi?'P2':'CPU · 隨機':'P1'} / ${i?'怪獸':'超人'}</div><div class="name">${name}</div><div class="stats">HP ${hp}　攻 ${atk}　防 ${def}</div></div>`)
+  })
+  frame(playing?1:0)
+}
+function choose(i=0){
+  epoch++;playing=false;pick=i
+  $('hud').textContent=$('status').textContent=$('damage').textContent=''
+  render()
+  const list=i?monsters:heroes
+  $('controls').innerHTML=`<div class="bar"><b>選擇${i?'怪獸':'超人'}</b><small>必殺技　${pair[i][5]}</small></div>
+  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp)':''}">${i?'':sprite(id)}<span>${name}</span></button>`).join('')}</div>
+  <div class="row">${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
+  document.querySelectorAll('.tile').forEach((el,j)=>el.onclick=()=>{fx();pair[i]=list[j];choose(i)})
+  if(i)$('back').onclick=()=>choose()
+  $('go').onclick=()=>{fx(400,.18,850);if(multi&&!i)choose(1);else start()}
+}
+$('solo').onclick=()=>{multi=false;choose()}
+$('duo').onclick=()=>{multi=true;choose()}
+function start(){
+  if(!multi)pair[1]=monsters[Math.floor(Math.random()*monsters.length)]
+  wins=[0,0];playing=true;round()
+}
+function round(){
+  epoch++;turn=0;busy=false
+  units=pair.map(([,name,hp,atk,def,ult])=>({name,hp,max:hp,atk,def,ult,en:0,guard:false}))
+  render();controls()
+}
+function hud(){
+  const panel=i=>{
+    let u=units[i]
+    return `<div class="health">${u.name}　${u.hp}/${u.max}<progress value="${u.hp}" max="${u.max}"></progress><span class="energy">${'◆'.repeat(u.en)+'◇'.repeat(3-u.en)}</span>${u.guard?' 防禦':''}</div>`
+  }
+  $('hud').innerHTML=panel(0)+`<center>第${1+wins[0]+wins[1]}局<br>${wins.join(' : ')}</center>`+panel(1)
+}
+function controls(){
+  hud()
+  let u=units[turn],cpu=turn&&!multi
+  $('status').textContent=(cpu?'電腦':turn?'P2':'P1')+' · '+u.name+(cpu?' 思考中':' 出招')
+  $('controls').innerHTML=`<div class="actions"><button>普攻<small>能量 +1</small></button><button>防禦<small>減傷 · 能量 +1</small></button><button>必殺技<small>${u.ult} · ${u.en}/3</small></button></div><div class="row"><button id="exit">退出對戰</button><button id="restart">重新開局</button></div>`
+  document.querySelectorAll('.actions button').forEach((el,j)=>{el.disabled=!!cpu||j===2&&u.en<3;el.onclick=()=>move(j)})
+  $('exit').onclick=()=>choose()
+  $('restart').onclick=start
+  if(cpu){
+    const token=epoch
+    setTimeout(()=>{if(token===epoch)move(u.en===3?2:!u.guard&&units[0].en===3&&Math.random()<.65?1:0)},650)
+  }
+}
+const sleep=t=>new Promise(resolve=>setTimeout(resolve,t))
+async function move(j){
+  if(!playing||busy)return
+  let a=units[turn],b=units[1-turn],special=j===2
+  if(special&&a.en<3)return
+  busy=true
+  const token=epoch
+  document.querySelectorAll('#controls button').forEach(el=>el.disabled=true)
+  $('status').textContent=a.name+' · '+['普攻','防禦',a.ult][j]
+  a.en=special?0:Math.min(3,a.en+1)
+  let [src,dst]=turn?[$('right'),$('left')]:[$('left'),$('right')]
+  if(!turn)frame(j===1?3:2)
+  if(j===1){
+    a.guard=true;fx(230,.3,800)
+    src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
+  }else{
+    if(special){
+      fx(160,.4,1100)
+      for(let n of [3,4,5]){await sleep(125);if(!turn)frame(n)}
+      $('beam').animate([{scale:'1',transform:'translate(-50%,-50%) scaleX(1)'},{transform:'translate(-50%,-50%) scaleX(1)',opacity:0}],450)
+    }else{
+      src.querySelector('.art').animate([{transform:'scale(1)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],390)
+      await sleep(175)
+    }
+    fx(special?220:120,.26,28)
+    const damage=Math.round((a.atk-b.def*.45)*(special?1.8:1)*(b.guard?(special ? .7 : .4):1))
+    b.hp=Math.max(0,b.hp-damage);b.guard=false
+    $('damage').style.left=turn?'25%':'75%'
+    $('damage').textContent='−'+damage
+    dst.animate([{filter:'brightness(3)'},{filter:'none'}],380)
+    $('arena').animate([0,-6,5,-3,0].map(x=>({transform:'translateX('+x+'px)'})),220)
+  }
+  hud();await sleep(520)
+  if(token!==epoch)return
+  $('damage').textContent=''
+  frame(1)
+  if(!b.hp){
+    wins[turn]++
+    const end=wins[turn]===2
+    $('status').textContent=wins.join(' : ')
+    fx(390,.5,end?1200:780)
+    popup(a.name+(end?' 奪冠！':' 拿下一局！'),wins.join('　:　'),end?'重新選角':'下一局',end?()=>choose():round)
+    dialog.oncancel=e=>{e.preventDefault();dialog.querySelector('button').click()}
+    
+    return
+  }
+  turn=1-turn;busy=false;controls()
+}
+document.onkeydown=e=>{
+  if(e.repeat||!playing||busy||dialog.open||turn&&!multi)return
+  const k=e.key.toLowerCase(),j=Math.max('123'.indexOf(k),(turn?'jkl':'asd').indexOf(k))
+  if(j>=0)move(j)
+}
+choose()
