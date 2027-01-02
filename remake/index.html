@@ -108,9 +108,20 @@
   <p class="kb">鍵盤 P1：A D 移動、W 跳、F 輕攻、G 重擊、S 防禦、R 必殺<br>鍵盤 P2：← → 移動、↑ 跳、J 輕攻、K 重擊、↓ 防禦、L 必殺<br>單人模式兩組按鍵都能用。</p>
   <button id="help-close" class="go">知道了</button>
 </div></dialog>
-<script src="data.js"></script>
-<script src="fight.js"></script>
-<script src="stage.js"></script>
-<script src="game.js"></script>
+<script>
+// Retry transient portrait failures once, including dynamically created selection tiles.
+document.addEventListener('error',event=>{
+  const img=event.target;
+  if(!(img instanceof HTMLImageElement)||img.dataset.retried) return;
+  img.dataset.retried='1';
+  const url=new URL(img.src);
+  url.searchParams.set('retry',Date.now());
+  img.src=url.href;
+},true);
+</script>
+<script src="data.js?v=20270102b"></script>
+<script src="fight.js?v=20270102b"></script>
+<script src="stage.js?v=20270102b"></script>
+<script src="game.js?v=20270102b"></script>
 </body>
 </html>
