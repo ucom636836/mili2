@@ -4,11 +4,42 @@ let mode='single', difficulty='normal';
 let selSide=0, selIndex=0, pickHero=null, pickMonster=null;
 let units=null, turn=0, wins=[0,0], round=1, busy=false, matchOver=false;
 let soundOn=true, audioCtx=null;
+let history=[], recorded=false;
 function beep(f=320,d=.12,end=90){ if(!soundOn) return; try{ audioCtx??=new (window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime; o.type='triangle'; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(end,t+d); g.gain.setValueAtTime(.14,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(audioCtx.destination); o.start(); o.stop(t+d);}catch(e){} }
 function vibrate(ms){ try{ navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); window.scrollTo(0,0); }
 function artHTML(c){ return c.img?`<img src="${c.img}" alt="${c.name}">`:`<div class="ph" style="background:radial-gradient(100% 100% at 50% 20%, ${c.color}55, #101a2e 70%)">${c.name[0]}</div>`; }
 function advText(c,opp){ if(!opp) return ''; const a=elementAdvantage(c.element,opp.element); return a>1?'・剋制對手':a<1?'・被對手剋制':''; }
+
+// ---------- 本機紀錄（連勝/勝率/最近10場） ----------
+const LS={get(k,d){try{const v=localStorage.getItem('mili2remake_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('mili2remake_'+k,JSON.stringify(v));}catch(e){}}};
+function streakInfo(){ return {cur:LS.get('streak',0), best:LS.get('best',0)}; }
+function renderStats(){
+  const stats=LS.get('stats',{}), all=[...HEROES,...MONSTERS];
+  const rows=all.filter(c=>stats[c.id]&&stats[c.id].games>0)
+    .map(c=>({name:c.name,...stats[c.id],rate:stats[c.id].wins/stats[c.id].games}))
+    .sort((a,b)=>b.rate-a.rate||b.wins-a.wins);
+  document.querySelector('#winrate-table tbody').innerHTML=rows.map((r,i)=>
+    `<tr><td>${i+1}. ${r.name}</td><td>${r.wins}</td><td>${r.games}</td><td>${Math.round(r.rate*100)}%</td></tr>`).join('');
+  $('winrate-empty').style.display=rows.length?'none':'';
+  const recent=LS.get('recent',[]);
+  $('recent-list').innerHTML=recent.map(r=>`<li>${r.p1} vs ${r.p2}　<b>${r.score}</b>　${r.winner} 勝（${r.mode}）</li>`).join('');
+  $('recent-empty').style.display=recent.length?'none':'';
+}
+function recordSeries(winner){
+  if(recorded) return; recorded=true;
+  const stats=LS.get('stats',{});
+  units.forEach((u,i)=>{ const st=stats[u.id]??={wins:0,games:0}; st.games++; if(i===winner) st.wins++; });
+  LS.set('stats',stats);
+  const recent=LS.get('recent',[]);
+  recent.unshift({p1:units[0].name,p2:units[1].name,score:wins[0]+' : '+wins[1],winner:units[winner].name,mode:mode==='single'?'單人':'雙人'});
+  LS.set('recent',recent.slice(0,10));
+  if(mode==='single'){
+    let {cur,best}=streakInfo();
+    cur = winner===0 ? cur+1 : 0; best=Math.max(best,cur);
+    LS.set('streak',cur); LS.set('best',best);
+  }
+}
 
 // ---------- 首頁 ----------
 $('diff-row').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; difficulty=b.dataset.diff; document.querySelectorAll('#diff-row button').forEach(x=>x.classList.toggle('active',x===b)); });
@@ -44,7 +75,7 @@ $('sel-go').onclick=()=>{
 
 // ---------- 對戰 ----------
 function mkUnit(c){ return {...c,maxHp:c.hp,hp:c.hp,energy:0,guard:false,burn:0,weak:false,turns:0}; }
-function startMatch(){ wins=[0,0]; round=1; matchOver=false; show('screen-battle'); startRound(true); }
+function startMatch(){ wins=[0,0]; round=1; matchOver=false; history=[]; recorded=false; show('screen-battle'); startRound(true); }
 async function startRound(first=false){
   units=[mkUnit(pickHero),mkUnit(pickMonster)]; turn=0; busy=true;
   renderBattle();
@@ -57,15 +88,27 @@ async function startRound(first=false){
 }
 function hudHTML(u,i){
   const pct=Math.max(0,u.hp/u.maxHp*100);
-  return `<div class="hud-name"><span>${i===0?(mode==='multi'?'P1 ':''):(mode==='multi'?'P2 ':'CPU ')}${u.name}</span><span>${Math.max(0,Math.ceil(u.hp))}</span></div>
+  const badge=i===0?'<span class="badge">P1</span>':(mode==='multi'?'<span class="badge cpu">P2</span>':'<span class="badge cpu">電腦</span>');
+  return `<div class="hud-name">${badge}<span>${u.name}</span></div>
   <div class="hpbar"><div class="hpfill ${pct<=30?'low':''}" style="width:${pct}%"></div></div>
-  <div class="energy">${[0,1,2].map(n=>`<i class="${u.energy>n?'on':''}"></i>`).join('')}</div>`;
+  <div class="enbar"><div class="enfill" style="width:${u.energy/3*100}%"></div></div>
+  <div class="hud-nums"><span>HP ${Math.max(0,Math.ceil(u.hp))}/${u.maxHp}</span><span>能量 ${u.energy}/3</span></div>`;
 }
 function renderBattle(){
   if(!units) return;
   $('hud-left').innerHTML=hudHTML(units[0],0); $('hud-right').innerHTML=hudHTML(units[1],1);
-  $('hud-left').classList.toggle('turn',turn===0&&!busy); $('hud-right').classList.toggle('turn',turn===1&&!busy);
-  $('round-label').textContent='第 '+round+' 局'; $('wins-label').textContent=wins[0]+' : '+wins[1];
+  $('round-label').textContent='ROUND '+round; $('wins-label').textContent=wins[0]+' : '+wins[1];
+  $('win-dots').innerHTML=[0,1].map(i=>`<span class="dots">${[0,1].map(n=>`<i class="${wins[i]>n?'on':''}"></i>`).join('')}</span>`).join('');
+  $('info-score').textContent=wins[0]+' : '+wins[1]; $('info-round').textContent=round;
+  const st=streakInfo();
+  $('info-streak').textContent=st.cur>0?st.cur+' 連勝':'無'; $('info-best').textContent=st.best;
+  const rightName=mode==='multi'?'P2':'電腦';
+  const sideText=i=>{
+    if(matchOver) return (i===0?'P1':rightName)+' '+(wins[i]>=2?'獲勝':'落敗');
+    if(busy) return (i===0?'P1':rightName)+(turn===i?' 出招中…':' 等待中');
+    return (i===0?'P1':rightName)+(turn===i?' 可出招':' 等待中');
+  };
+  $('status-left').textContent=sideText(0); $('status-right').textContent=sideText(1);
   [0,1].forEach(i=>{ const f=$(i?'fighter-right':'fighter-left'), u=units[i];
     if(!f.dataset.id||f.dataset.id!==u.id){ f.innerHTML=`<div class="art" style="--glow:${u.color}">${artHTML(u)}</div>`; f.dataset.id=u.id; }
     f.classList.toggle('guard',u.guard); f.classList.toggle('dead',u.hp<=0);
@@ -76,10 +119,9 @@ function renderBattle(){
   const u=units[turn];
   $('act-ult').disabled=!canAct||u.energy<3;
   $('act-ult').classList.toggle('ready',canAct&&u.energy>=3);
-  $('ult-hint').textContent = u.energy>=3 ? u.ult : `需 3 格（目前 ${u.energy}）`;
-  document.querySelector('#act-attack small').textContent = (mode==='multi'?(turn===0?'P1 ':'P2 '):'')+'+1 能量';
+  $('ult-hint').textContent = `${u.ult}（耗 3）`;
 }
-function log(t){ $('log').textContent=t; }
+function log(t){ $('log').textContent=t; history.push(`第 ${round} 局｜${t}`); }
 function floatText(side,text,cls=''){ const d=document.createElement('div'); d.className='dmg '+cls; d.textContent=text; d.style[side===0?'left':'right']='16%'; $('stage').appendChild(d); setTimeout(()=>d.remove(),1000); }
 
 async function act(kind){
@@ -182,6 +224,7 @@ function cpuChoice(){
   return Math.random()<0.1?'guard':'attack';
 }
 function showResult(winner){
+  recordSeries(winner);
   const w=units[winner];
   $('result-title').textContent = mode==='single' ? (winner===0?'勝利！':'敗北…') : (winner===0?'P1 獲勝！':'P2 獲勝！');
   $('result-art').innerHTML=artHTML(w); $('result-art').style.setProperty('--glow',w.color);
@@ -191,10 +234,22 @@ function showResult(winner){
 $('act-attack').onclick=()=>act('attack');
 $('act-guard').onclick=()=>act('guard');
 $('act-ult').onclick=()=>act('ult');
-$('btn-quit').onclick=()=>{ matchOver=true; busy=false; show('screen-home'); };
+$('btn-change').onclick=()=>{ matchOver=true; busy=false; startSelect(0); };
+$('btn-home-battle').onclick=()=>{ matchOver=true; busy=false; renderStats(); show('screen-home'); };
+$('btn-restart').onclick=()=>{ if(pickHero&&pickMonster) startMatch(); };
+function openHistory(){
+  $('history-list').innerHTML=history.length?history.map(h=>`<li>${h}</li>`).join(''):'<li>尚無出招紀錄。</li>';
+  const d=$('history-dialog'); if(!d.open) d.showModal();
+}
+let pressTimer=null;
+$('btn-history').addEventListener('pointerdown',()=>{ pressTimer=setTimeout(openHistory,450); });
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('btn-history').addEventListener(ev,()=>clearTimeout(pressTimer)));
+$('btn-history').addEventListener('click',openHistory);
+$('btn-history').addEventListener('contextmenu',e=>e.preventDefault());
+$('history-close').onclick=()=>$('history-dialog').close();
 $('btn-rematch').onclick=()=>startMatch();
 $('btn-reselect').onclick=()=>startSelect(0);
-$('btn-home').onclick=()=>show('screen-home');
+$('btn-home').onclick=()=>{ renderStats(); show('screen-home'); };
 document.addEventListener('keydown',e=>{
   if(!$('screen-battle').classList.contains('active')) return;
   const k=e.key.toLowerCase();
@@ -202,4 +257,5 @@ document.addEventListener('keydown',e=>{
   else { if(k==='a'||k==='1')act('attack'); if(k==='s'||k==='2')act('guard'); if(k==='d'||k==='3')act('ult'); }
 });
 // 測試/除錯掛勾
+renderStats();
 window.__game={get units(){return units},get wins(){return wins},get turn(){return turn},get busy(){return busy},get matchOver(){return matchOver},act,startMatch};

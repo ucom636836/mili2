@@ -11,7 +11,8 @@
   <!-- 首頁 -->
   <section id="screen-home" class="screen active">
     <h1>超人<span>對戰</span>怪獸</h1>
-    <p class="sub">10 位超人 × 10 隻怪獸・三戰兩勝</p>
+    <p class="sub">10 位超人 × 10 隻怪獸・三戰兩勝（BO3）</p>
+    <h2 class="step"><span class="step-num">1</span>選擇對戰模式</h2>
     <div class="mode-box">
       <h2>單人挑戰</h2>
       <div class="diff-row" id="diff-row">
@@ -27,11 +28,22 @@
       <button id="btn-multi" class="big">開始雙人對戰</button>
     </div>
     <button id="btn-help" class="ghost">玩法說明</button>
+    <div class="mode-box stats-box">
+      <h2>各角色系列賽勝率（依勝率排序）</h2>
+      <table id="winrate-table"><thead><tr><th>排名／角色</th><th>勝場</th><th>出戰</th><th>勝率</th></tr></thead><tbody></tbody></table>
+      <p id="winrate-empty" class="empty-note">尚無紀錄，打完一場系列賽後開始統計。</p>
+    </div>
+    <div class="mode-box stats-box">
+      <h2>最近 10 場系列賽</h2>
+      <ol id="recent-list"></ol>
+      <p id="recent-empty" class="empty-note">尚無紀錄。</p>
+    </div>
+    <p class="footer-note">角色名稱與數值為原創，角色圖片由使用者提供。</p>
   </section>
 
   <!-- 選角 -->
   <section id="screen-select" class="screen">
-    <header class="bar"><button id="sel-back" class="ghost">← 返回</button><h2 id="sel-title">選擇超人</h2><span></span></header>
+    <header class="bar"><button id="sel-back" class="ghost">← 返回</button><h2 class="step"><span class="step-num">2</span><span id="sel-title">選擇超人</span></h2><span></span></header>
     <div id="sel-grid" class="grid"></div>
     <div id="sel-detail" class="detail"></div>
     <button id="sel-go" class="primary big">確認</button>
@@ -39,12 +51,23 @@
 
   <!-- 對戰 -->
   <section id="screen-battle" class="screen">
-    <div id="hud">
-      <div class="hud-side" id="hud-left"></div>
-      <div id="hud-mid"><div id="round-label">第 1 局</div><div id="wins-label">0 : 0</div></div>
-      <div class="hud-side" id="hud-right"></div>
+    <div class="battle-top">
+      <button id="btn-change">← 換角色</button>
+      <button id="btn-home-battle">回首頁</button>
+      <button id="btn-restart" class="teal">重新開局</button>
     </div>
+    <div class="info-panel">
+      <div>BO3 比分：<b id="info-score" class="blue-num">0 : 0</b>（第 <span id="info-round">1</span> 局）</div>
+      <div>目前連勝：<b id="info-streak" class="blue-num">無</b></div>
+      <div>最高連勝：<b id="info-best" class="blue-num">0</b></div>
+    </div>
+    <div class="status-bar"><span id="status-left">P1 可出招</span><span class="status-div">|</span><span id="status-right">電腦 可出招</span></div>
     <div id="stage">
+      <div id="arena-hud">
+        <div class="hud-block" id="hud-left"></div>
+        <div id="hud-mid"><div id="round-label">ROUND 1</div><div id="wins-label">0 : 0</div><div id="win-dots"></div></div>
+        <div class="hud-block right" id="hud-right"></div>
+      </div>
       <div id="fighter-left" class="fighter"></div>
       <div id="fighter-right" class="fighter"></div>
       <div id="beam"></div>
@@ -53,11 +76,15 @@
     </div>
     <div id="log" aria-live="polite"></div>
     <div id="controls">
-      <button id="act-attack" class="act">普攻<small>+1 能量</small></button>
-      <button id="act-guard" class="act">防禦<small>減傷 +1 能量</small></button>
-      <button id="act-ult" class="act ult">必殺<small id="ult-hint">需 3 格能量</small></button>
+      <button id="act-attack" class="act atk">普攻<small>+1 能量</small></button>
+      <button id="act-guard" class="act grd">防禦<small>減傷 60%・+1 能量</small></button>
+      <button id="act-ult" class="act ult">必殺技<small id="ult-hint">需 3 格能量</small></button>
     </div>
-    <div class="row"><button id="btn-quit" class="ghost">離開對戰</button><button id="btn-sound" class="ghost">音效：開</button></div>
+    <div class="battle-bottom">
+      <button id="btn-history">長按查看出招紀錄</button>
+      <button id="btn-sound" class="ghost small">音效：開</button>
+    </div>
+    <p class="footer-note">角色名稱與數值為原創，角色圖片由使用者提供。</p>
   </section>
 
   <!-- 結算 -->
@@ -70,6 +97,11 @@
     <button id="btn-home" class="ghost">回首頁</button>
   </section>
 </main>
+<dialog id="history-dialog"><article>
+<h2>出招紀錄</h2>
+<ol id="history-list"></ol>
+<div class="row"><button id="history-close" class="primary">關閉</button></div>
+</article></dialog>
 <dialog id="help-dialog"><article>
 <h2>玩法說明</h2>
 <p>三戰兩勝，超人先手，輪流出招。</p>
