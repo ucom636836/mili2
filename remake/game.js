@@ -103,7 +103,18 @@ function leaveMatch(){ matchId++; phase='off'; paused=false; game=null; banner('
 function banner(text,cls=''){ $('banner').className=cls; $('banner').innerHTML=text?`<b>${text}</b>`:''; }
 async function startMatch(){
   leaveMatch(); const id=matchId; wins=[0,0]; round=1; recorded=false; best=0; show('screen-battle'); buildPads();
-  game=new Fight(pickHero,pickMonster); buildHud(); await Stage.setup(game,sceneNo); if(id!==matchId) return; startRound(id);
+  game=new Fight(pickHero,pickMonster); buildHud();
+  banner('載入中');
+  const ready=await Stage.setup(game,sceneNo);
+  if(id!==matchId) return;
+  if(ready===false){
+    leaveMatch();
+    startSelect(0);
+    $('sel-title').textContent='角色圖片載入失敗，請檢查網路後重試';
+    return;
+  }
+  banner('');
+  startRound(id);
 }
 async function startRound(id){
   const carry=game.f.map(f=>f.m); game=new Fight(pickHero,pickMonster); game.f.forEach((f,i)=>f.m=round>1?Math.min(2,carry[i]):0);
