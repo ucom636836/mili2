@@ -138,16 +138,20 @@ function start(){
 function round(){
   epoch++;turn=0;busy=false
   units=pair.map(([,name,hp,atk,def,ult])=>({name,hp,max:hp,atk,def,ult,en:0,guard:false}))
-  render();controls()
+  render()
+  for(const [id,dir] of [['left',-1],['right',1]])$(id).querySelector('.art').animate([{transform:`translateX(${dir*16}%) scale(1.06)`,filter:'brightness(1.7)'},{transform:'translateX(0) scale(1)',filter:'none'}],{duration:620,easing:'cubic-bezier(.17,.84,.44,1)'})
+  banner('第 '+(1+wins[0]+wins[1])+' 局　FIGHT!',fxColor(1),900)
+  controls()
 }
 function hud(){
   const panel=i=>{
     let u=units[i]
-    return `<div class="health">${u.name}　${u.hp}/${u.max}<progress value="${u.hp}" max="${u.max}"></progress><span class="energy">${'◆'.repeat(u.en)+'◇'.repeat(3-u.en)}</span>${u.guard?' 防禦':''}</div>`
+    return `<div class="health ${u.hp<=u.max*.3?'low':''}">${u.name}　${u.hp}/${u.max}<progress value="${u.hp}" max="${u.max}"></progress><span class="energy">${'◆'.repeat(u.en)+'◇'.repeat(3-u.en)}</span>${u.guard?' 防禦':''}</div>`
   }
   $('hud').innerHTML=panel(0)+`<center>第${1+wins[0]+wins[1]}局<br>${wins.join(' : ')}</center>`+panel(1)
 }
 function controls(){
+  $('arena').dataset.turn=turn
   hud()
   let u=units[turn],cpu=turn&&!multi
   $('status').textContent=(cpu?'電腦':turn?'P2':'P1')+' · '+u.name+(cpu?' 思考中':' 出招')
@@ -185,6 +189,10 @@ function shieldFx(side,color){
   el.style.left=(side?57:3)+'%';el.style.top='16%';$('fx').append(el)
   el.animate([{transform:'scale(.72)',opacity:0},{transform:'scale(1)',opacity:.95,offset:.35},{transform:'scale(1.1)',opacity:0}],{duration:680,easing:'ease-out'}).onfinish=()=>el.remove()
 }
+function banner(text,color='#ffda4e',ms=850){
+  const el=$('banner');el.textContent=text;el.style.setProperty('--glow',color)
+  el.animate([{transform:'translate(-50%,-50%) scale(2.4) rotate(-4deg)',opacity:0},{transform:'translate(-50%,-50%) scale(1) rotate(-2deg)',opacity:1,offset:.28},{transform:'translate(-50%,-50%) scale(1.04) rotate(-2deg)',opacity:1,offset:.75},{transform:'translate(-50%,-62%) scale(1.1) rotate(-2deg)',opacity:0}],{duration:ms,easing:'cubic-bezier(.17,.84,.44,1)'})
+}
 async function move(j){
   if(!playing||busy)return
   let a=units[turn],b=units[1-turn],special=j===2
@@ -205,7 +213,7 @@ async function move(j){
     src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
   }else{
     if(special){
-      fx(160,.4,1100)
+      fx(160,.4,1100);banner(a.ult,fxColor(turn),780)
       const art=src.querySelector('.art');art.classList.add('charging')
       for(let n of [3,4,5]){await sleep(125);if(!turn)frame(n)}
       art.classList.remove('charging')
@@ -215,7 +223,7 @@ async function move(j){
       burst(1-turn,color,22)
     }else{
       const dir=turn?-1:1
-      src.querySelector('.art').animate([{transform:'translateX(0) scale(1)'},{transform:`translateX(${dir*9}%) scale(1.14) rotate(${dir*1.6}deg)`,offset:.45},{transform:'translateX(0) scale(1)'}],430)
+      src.querySelector('.art').animate([{transform:'translateX(0) scale(1)'},{transform:`translateX(${-dir*3}%) scale(.98) rotate(${-dir*1.2}deg)`,offset:.22},{transform:`translateX(${dir*10}%) scale(1.15) rotate(${dir*1.8}deg)`,offset:.52},{transform:'translateX(0) scale(1)'}],460)
       await sleep(175);claw(1-turn,fxColor(turn))
     }
     fx(special?220:120,.26,28)
@@ -233,7 +241,7 @@ async function move(j){
   $('damage').textContent=''
   if(b.hp)frame(1)
   if(!b.hp){
-    dst.querySelector('.art').classList.add('defeated');burst(1-turn,fxColor(turn),26);await sleep(720)
+    dst.querySelector('.art').classList.add('defeated');src.querySelector('.art').classList.add('winner');banner('K.O.!',fxColor(turn),1000);burst(1-turn,fxColor(turn),26);await sleep(820)
     if(token!==epoch)return
     wins[turn]++
     const end=wins[turn]===2
