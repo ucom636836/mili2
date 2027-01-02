@@ -11,7 +11,7 @@ const panelHTML=c=>`<div class="art">${artHTML(c)}</div>`;
 
 // ---------- 音效（全部即時合成，無外部檔案） ----------
 let soundOn=true, ac=null, noiseBuf=null;
-function audio(){ try{ ac??=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }catch(e){ return null; } }
+function audio(){ try{ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }catch(e){ return null; } }
 function beep(f=320,d=.12,end=90,type='triangle',v=.14){ if(!soundOn||!audio()) return; const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime; o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(end,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(ac.destination); o.start(); o.stop(t+d); }
 function noise(d,f,end,v=.25){ if(!soundOn||!audio()) return; if(!noiseBuf){ noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate); const a=noiseBuf.getChannelData(0); for(let i=0;i<a.length;i++) a[i]=Math.random()*2-1; } const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime; s.buffer=noiseBuf; q.type='lowpass'; q.frequency.setValueAtTime(f,t); q.frequency.exponentialRampToValueAtTime(end,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); s.connect(q).connect(g).connect(ac.destination); s.start(0,Math.random()*.5); s.stop(t+d); }
 function vibrate(ms){ try{ navigator.vibrate&&navigator.vibrate(ms); }catch(e){} }
@@ -33,7 +33,7 @@ function renderStats(){
 function recordSeries(winner){
   if(recorded) return; recorded=true;
   const pair=[pickHero,pickMonster], stats=LS.get('stats',{});
-  pair.forEach((c,i)=>{ const st=stats[c.id]??={wins:0,games:0}; st.games++; if(i===winner) st.wins++; });
+  pair.forEach((c,i)=>{ const st=stats[c.id]||(stats[c.id]={wins:0,games:0}); st.games++; if(i===winner) st.wins++; });
   LS.set('stats',stats);
   const recent=LS.get('recent',[]);
   recent.unshift({p1:pair[0].name,p2:pair[1].name,score:wins[0]+' : '+wins[1],winner:pair[winner].name,mode:mode==='single'?'單人':'雙人'});
