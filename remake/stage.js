@@ -13,14 +13,34 @@ const Stage=(()=>{
   function resize(){ const d=Math.min(devicePixelRatio||1,2), w=cv.clientWidth, h=cv.clientHeight; if(!w||!h) return; if(W!==w||H!==h||cv.width!==Math.round(w*d)){ W=w;H=h;cv.width=Math.round(w*d);cv.height=Math.round(h*d); } cx.setTransform(d,0,0,d,0,0); }
   // ---- 圖片：原圖、白色剪影（受擊閃白）、光色剪影（殘影） ----
   const cache={};
-  function load(src){ return cache[src]??=new Promise(ok=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
+  function load(src){
+    if(cache[src]) return cache[src];
+    const attempt=url=>new Promise(ok=>{
+      const im=new Image();
+      const timer=setTimeout(()=>finish(null),8000);
+      function finish(result){
+        clearTimeout(timer);
+        im.onload=im.onerror=null;
+        ok(result);
+      }
+      im.onload=()=>finish(im.naturalWidth ? im : null);
+      im.onerror=()=>finish(null);
+      im.src=url;
+    });
+    cache[src]=(async()=>{
+      const im=await attempt(src) || await attempt(src+(src.includes('?')?'&':'?')+'retry='+Date.now());
+      if(!im) delete cache[src];
+      return im;
+    })();
+    return cache[src];
+  }
   function tint(im,c){ const k=document.createElement('canvas'); k.width=im.width/2; k.height=im.height/2; const x=k.getContext('2d'); x.drawImage(im,0,0,k.width,k.height); x.globalCompositeOperation='source-in'; x.fillStyle=c; x.fillRect(0,0,k.width,k.height); return k; }
   function soften(im){ const k=document.createElement('canvas'); k.width=im.width; k.height=im.height; const x=k.getContext('2d'); x.drawImage(im,0,0);
     try{ if(x.getImageData(2,2,1,1).data[3]<200) return k; }catch(e){ return k; } // 已是去背圖就不柔邊
     x.globalCompositeOperation='destination-in'; x.save(); x.translate(k.width/2,k.height*.47); x.scale(1,(k.height*.55)/(k.width*.54));
     const g=x.createRadialGradient(0,0,k.width*.30,0,0,k.width*.54); g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(.60,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)');
     x.fillStyle=g; x.beginPath(); x.arc(0,0,k.width*.54,0,6.3); x.fill(); x.restore(); return k; }
-  async function prep(c){ const all={base:c.cut,...(c.poses||{})}, out={}; for(const k in all){ let im=await load(all[k]); if(!im&&k==='base') im=await load(c.img); if(im){ const m=soften(im); out[k]={im:m,white:tint(m,'#fff'),glow:tint(m,c.color)}; } } return out; }
+  async function prep(c){ const all={base:c.cut,...(c.poses||{})}, out={}; for(const k in all){ let im=await load(all[k]); if(!im&&k==='base'&&all[k]!==c.img) im=await load(c.img); if(im){ const m=soften(im); out[k]={im:m,white:tint(m,'#fff'),glow:tint(m,c.color)}; } } return out; }
   let sprites=[];
   // ---- 背景：先畫好兩層城市，再依鏡頭做視差 ----
   function city(w,h,c,win,dense,seed,mark){ const k=document.createElement('canvas'); k.width=w;k.height=h; const x=k.getContext('2d'); let s=seed; const r=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -31,7 +51,7 @@ const Stage=(()=>{
     if(mark==='bridge'){ x.strokeStyle=c; x.fillStyle=c; x.fillRect(0,h*.68,w,13); for(const m of [w*.25,w*.72]){ x.fillRect(m-9,h*.08,9,h); x.fillRect(m+12,h*.08,9,h); x.fillRect(m-9,h*.2,30,8); } x.lineWidth=5; x.beginPath(); x.moveTo(0,h*.5); x.quadraticCurveTo(w*.14,h*.7,w*.25,h*.1); x.quadraticCurveTo(w*.48,h*1.15,w*.72,h*.1); x.quadraticCurveTo(w*.86,h*.7,w,h*.5); x.stroke(); x.lineWidth=1.5; for(let q=w*.28;q<w*.7;q+=22){ const t=(q-w*.25)/(w*.47); x.beginPath(); x.moveTo(q,h*.68); x.lineTo(q,h*(.1+2.1*t*(1-t))); x.stroke(); } }
     return k; }
   function build(i){ const s=SCENES[i%3]; return {...s,farC:city(1500,330,s.far,s.win,true,91+i*7,['tower','bridge','tower'][i%3]),nearC:city(1900,300,s.near,s.win,false,17+i*31,['crane','crane','bridge'][i%3]),clouds:Array.from({length:9},()=>({x:R(0,1),y:R(.02,.5),w:R(.3,.7),v:R(.002,.006)}))}; }
-  async function setup(fight,n){ g=fight; scene=build(n); parts=[];pops=[];arcs=[];rings=[];stars=[];ghosts=[];shake=flash=0;intro=0;poseNow=[{},{}]; cam.x=0;cam.y=0; sprites=await Promise.all(fight.f.map(f=>prep(f.c))); }
+  async function setup(fight,n){ g=fight; scene=build(n); parts=[];pops=[];arcs=[];rings=[];stars=[];ghosts=[];shake=flash=0;intro=0;poseNow=[{},{}]; cam.x=0;cam.y=0; const next=await Promise.all(fight.f.map(f=>prep(f.c))); if(g!==fight||next.some(sp=>!sp.base)) return false; sprites=next; return true; }
   function reset(fight){ g=fight; intro=0; poseNow=[{},{}]; pops=[];ghosts=[]; }
   // ---- 座標 ----
   const gy=()=>H*(H>W?.84:.83);
