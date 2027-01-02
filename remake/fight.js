@@ -42,7 +42,7 @@ class Fight{
   upd(f,o){
     f.st++; if(f.inv>0) f.inv--; if(f.weak>0) f.weak--;
     if(f.burn>0&&!this.over){ f.burn--; if(f.burn%45===0){ f.hp=Math.max(1,f.hp-3); this.ev('tick',{i:f.i,n:3}); } }
-    if(f.c.passive==='regen'&&this.t%180===0&&!this.over) this.heal(f,3);
+    if(f.c.passive==='regen'&&this.t%180===0&&!this.over) this.heal(f,2);
     if(f.gh<100&&f.s!=='block') f.gh=Math.min(100,f.gh+.28);
     if(this.free(f)){ f.dir=o.x>=f.x?1:-1; f.jg=0; if(f.combo){ f.combo=0; } }
     const B=f.buf;
@@ -86,7 +86,7 @@ class Fight{
   }
   land(f,o,m,ult,last){
     const P=f.c.passive,Q=o.c.passive,at={i:o.i,x:o.x-o.dir*-40*.9,y:o.y+165};
-    if(!ult&&o.s!=='hit'&&o.s!=='air'&&((Q==='dodge'&&this.rng()<.12)||(Q==='miss_aura'&&this.rng()<.14))){ this.ev('miss',at); return; }
+    if(!ult&&o.s!=='hit'&&o.s!=='air'&&((Q==='dodge'&&this.rng()<(o.c.id==='jinyi'?.10:.12))||(Q==='miss_aura'&&this.rng()<.14))){ this.ev('miss',at); return; }
     const blocked=(o.s==='guard'||o.s==='block')&&o.y<=0;
     let d=(f.c.atk*(.95+this.rng()*.1)-o.c.def*.45)*m.dmg*elementAdvantage(f.c.element,o.c.element);
     if(P==='low_hp_atk'&&f.hp<f.max*.3) d*=1.25;
