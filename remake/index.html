@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>超人對戰怪獸 Remake</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <!-- 首頁 -->
+  <section id="screen-home" class="screen active">
+    <h1>超人<span>對戰</span>怪獸</h1>
+    <p class="sub">10 位超人 × 10 隻怪獸・三戰兩勝</p>
+    <div class="mode-box">
+      <h2>單人挑戰</h2>
+      <div class="diff-row" id="diff-row">
+        <button data-diff="easy">簡單</button>
+        <button data-diff="normal" class="active">普通</button>
+        <button data-diff="hard">困難</button>
+      </div>
+      <button id="btn-single" class="primary big">開始單人挑戰</button>
+    </div>
+    <div class="mode-box">
+      <h2>雙人同機</h2>
+      <p>P1 選超人、P2 選怪獸，輪流在同一支手機出招。</p>
+      <button id="btn-multi" class="big">開始雙人對戰</button>
+    </div>
+    <button id="btn-help" class="ghost">玩法說明</button>
+  </section>
+
+  <!-- 選角 -->
+  <section id="screen-select" class="screen">
+    <header class="bar"><button id="sel-back" class="ghost">← 返回</button><h2 id="sel-title">選擇超人</h2><span></span></header>
+    <div id="sel-grid" class="grid"></div>
+    <div id="sel-detail" class="detail"></div>
+    <button id="sel-go" class="primary big">確認</button>
+  </section>
+
+  <!-- 對戰 -->
+  <section id="screen-battle" class="screen">
+    <div id="hud">
+      <div class="hud-side" id="hud-left"></div>
+      <div id="hud-mid"><div id="round-label">第 1 局</div><div id="wins-label">0 : 0</div></div>
+      <div class="hud-side" id="hud-right"></div>
+    </div>
+    <div id="stage">
+      <div id="fighter-left" class="fighter"></div>
+      <div id="fighter-right" class="fighter"></div>
+      <div id="beam"></div>
+      <div id="cutin"></div>
+      <div id="vs-overlay"></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div id="controls">
+      <button id="act-attack" class="act">普攻<small>+1 能量</small></button>
+      <button id="act-guard" class="act">防禦<small>減傷 +1 能量</small></button>
+      <button id="act-ult" class="act ult">必殺<small id="ult-hint">需 3 格能量</small></button>
+    </div>
+    <div class="row"><button id="btn-quit" class="ghost">離開對戰</button><button id="btn-sound" class="ghost">音效：開</button></div>
+  </section>
+
+  <!-- 結算 -->
+  <section id="screen-result" class="screen">
+    <h2 id="result-title"></h2>
+    <div id="result-art"></div>
+    <p id="result-text"></p>
+    <button id="btn-rematch" class="primary big">再來一場</button>
+    <button id="btn-reselect" class="big">換角色</button>
+    <button id="btn-home" class="ghost">回首頁</button>
+  </section>
+</main>
+<dialog id="help-dialog"><article>
+<h2>玩法說明</h2>
+<p>三戰兩勝，超人先手，輪流出招。</p>
+<p><b>普攻</b>：造成傷害，+1 能量。<br><b>防禦</b>：下次受普攻減傷 60%、受必殺減傷 30%，+1 能量。<br><b>必殺</b>：消耗 3 格能量，1.8 倍傷害。</p>
+<p>每位角色有一個被動特性。屬性相剋：火→冰→風→地→雷→鋼→毒→星→暗→光→火，剋制傷害 +15%、被剋 -10%。普攻有 10% 暴擊（1.5 倍）。</p>
+<div class="row"><button id="help-close" class="primary">知道了</button></div>
+</article></dialog>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
