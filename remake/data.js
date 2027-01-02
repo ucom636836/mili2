@@ -1,16 +1,16 @@
 // 角色資料：改平衡只動這裡。passive 為引擎辨識的被動 id。
 const ELEMENT_RING = ['火','冰','風','地','雷','鋼','毒','星','暗','光']; // 前者剋後者，環狀
 const HEROES = [
- {id:'chuguang',name:'初光',role:'均衡・新手推薦',hp:255,atk:54,def:27,ult:'十字星光線',element:'光',color:'#ffe9a8',passive:'first_strike',passiveText:'首回合普攻 +20%'},
- {id:'chiyan',name:'赤焰',role:'玻璃大砲',hp:230,atk:59,def:22,ult:'赤焰風暴',element:'火',color:'#ff5a2e',passive:'low_hp_atk',passiveText:'血量低於 30% 時攻擊 +25%'},
+ {id:'chuguang',name:'初光',role:'均衡・新手推薦',hp:255,atk:54,def:27,ult:'十字星光線',element:'光',color:'#ffe9a8',passive:'first_strike',passiveText:'首回合普攻 +20%',img:'images/heroes/chuguang.webp'},
+ {id:'chiyan',name:'赤焰',role:'玻璃大砲',hp:230,atk:59,def:22,ult:'赤焰風暴',element:'火',color:'#ff5a2e',passive:'low_hp_atk',passiveText:'血量低於 30% 時攻擊 +25%',img:'images/heroes/chiyan.webp'},
  {id:'bingyi',name:'冰翼',role:'控場',hp:240,atk:57,def:25,ult:'雙極螺旋砲',element:'冰',color:'#7fd8ff',passive:'weaken',passiveText:'普攻 20% 使對手下回合傷害 -30%',img:'images/heroes/bingyi.webp'},
- {id:'cangdian',name:'蒼電',role:'連擊',hp:250,atk:54,def:26,ult:'蒼電奔流',element:'雷',color:'#4dc3ff',passive:'combo',passiveText:'普攻 25% 追加一次 40% 傷害'},
- {id:'gangyin',name:'鋼印',role:'坦克',hp:270,atk:49,def:32,ult:'鋼印光線',element:'鋼',color:'#c9d6e2',passive:'guard_plus',passiveText:'防禦減傷再 +10%'},
- {id:'yeren',name:'夜刃',role:'刺客',hp:240,atk:56,def:24,ult:'夜刃斬擊',element:'暗',color:'#9a6bff',passive:'full_hp_slayer',passiveText:'對滿血對手普攻 +30%'},
- {id:'xinghuan',name:'星環',role:'法師',hp:235,atk:57,def:24,ult:'星環脈衝',element:'星',color:'#ff8ae2',passive:'energy_plus',passiveText:'每 2 回合多獲得 1 格能量'},
- {id:'jinyi',name:'金翼',role:'速度',hp:245,atk:55,def:26,ult:'金翼閃光',element:'風',color:'#ffd343',passive:'dodge',passiveText:'15% 機率閃避普攻'},
- {id:'yinjiao',name:'銀角',role:'重裝',hp:275,atk:48,def:32,ult:'銀河衝擊',element:'地',color:'#e8eef4',passive:'ult_resist',passiveText:'受必殺傷害 -20%'},
- {id:'ziyao',name:'紫曜',role:'均衡・後期',hp:260,atk:51,def:31,ult:'紫曜光輪',element:'毒',color:'#b46cff',passive:'regen',passiveText:'每回合結束回復 6 HP'},
+ {id:'cangdian',name:'蒼電',role:'連擊',hp:250,atk:54,def:26,ult:'蒼電奔流',element:'雷',color:'#4dc3ff',passive:'combo',passiveText:'普攻 25% 追加一次 40% 傷害',img:'images/heroes/cangdian.webp'},
+ {id:'gangyin',name:'鋼印',role:'坦克',hp:270,atk:49,def:32,ult:'鋼印光線',element:'鋼',color:'#c9d6e2',passive:'guard_plus',passiveText:'防禦減傷再 +10%',img:'images/heroes/gangyin.webp'},
+ {id:'yeren',name:'夜刃',role:'刺客',hp:240,atk:56,def:24,ult:'夜刃斬擊',element:'暗',color:'#9a6bff',passive:'full_hp_slayer',passiveText:'對滿血對手普攻 +30%',img:'images/heroes/yeren.webp'},
+ {id:'xinghuan',name:'星環',role:'法師',hp:235,atk:57,def:24,ult:'星環脈衝',element:'星',color:'#ff8ae2',passive:'energy_plus',passiveText:'每 2 回合多獲得 1 格能量',img:'images/heroes/xinghuan.webp'},
+ {id:'jinyi',name:'金翼',role:'速度',hp:245,atk:55,def:26,ult:'金翼閃光',element:'風',color:'#ffd343',passive:'dodge',passiveText:'15% 機率閃避普攻',img:'images/heroes/jinyi.webp'},
+ {id:'yinjiao',name:'銀角',role:'重裝',hp:275,atk:48,def:32,ult:'銀河衝擊',element:'地',color:'#e8eef4',passive:'ult_resist',passiveText:'受必殺傷害 -20%',img:'images/heroes/yinjiao.webp'},
+ {id:'ziyao',name:'紫曜',role:'均衡・後期',hp:260,atk:51,def:31,ult:'紫曜光輪',element:'毒',color:'#b46cff',passive:'regen',passiveText:'每回合結束回復 6 HP',img:'images/heroes/ziyao.webp'},
 ];
 const MONSTERS = [
  {id:'embraspine',name:'焰脊巨龍',role:'均衡',hp:260,atk:52,def:28,ult:'蒼焰吐息',element:'火',color:'#35c8ff',passive:'burn',passiveText:'普攻附帶燃燒（下回合 -8 HP）',img:'images/game/embraspine.webp'},
