@@ -15,7 +15,12 @@ const Stage=(()=>{
   const cache={};
   function load(src){ return cache[src]??=new Promise(ok=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=src; }); }
   function tint(im,c){ const k=document.createElement('canvas'); k.width=im.width/2; k.height=im.height/2; const x=k.getContext('2d'); x.drawImage(im,0,0,k.width,k.height); x.globalCompositeOperation='source-in'; x.fillStyle=c; x.fillRect(0,0,k.width,k.height); return k; }
-  async function prep(c){ const all={base:c.cut,...(c.poses||{})}, out={}; for(const k in all){ const im=await load(all[k]); if(im) out[k]={im,white:tint(im,'#fff'),glow:tint(im,c.color)}; } return out; }
+  function soften(im){ const k=document.createElement('canvas'); k.width=im.width; k.height=im.height; const x=k.getContext('2d'); x.drawImage(im,0,0);
+    try{ if(x.getImageData(2,2,1,1).data[3]<200) return k; }catch(e){ return k; } // 已是去背圖就不柔邊
+    x.globalCompositeOperation='destination-in'; x.save(); x.translate(k.width/2,k.height*.47); x.scale(1,(k.height*.55)/(k.width*.54));
+    const g=x.createRadialGradient(0,0,k.width*.30,0,0,k.width*.54); g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(.60,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(0,0,k.width*.54,0,6.3); x.fill(); x.restore(); return k; }
+  async function prep(c){ const all={base:c.cut,...(c.poses||{})}, out={}; for(const k in all){ let im=await load(all[k]); if(!im&&k==='base') im=await load(c.img); if(im){ const m=soften(im); out[k]={im:m,white:tint(m,'#fff'),glow:tint(m,c.color)}; } } return out; }
   let sprites=[];
   // ---- 背景：先畫好兩層城市，再依鏡頭做視差 ----
   function city(w,h,c,win,dense,seed,mark){ const k=document.createElement('canvas'); k.width=w;k.height=h; const x=k.getContext('2d'); let s=seed; const r=()=>(s=(s*16807)%2147483647)/2147483647;
