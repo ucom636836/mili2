@@ -1,116 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
-<head>
 <meta charset="utf-8">
-<title>超人對戰怪獸 Remake</title>
-<meta name="claude:search" content="超人對戰怪獸：橫向即時格鬥小遊戲。從 10 位超人與 10 隻怪獸中選角，在夜間海港用移動、跳躍、輕攻、重擊、防禦、必殺三戰兩勝，可單人挑戰電腦或雙人同機。">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1f27">
-<link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<main id="app">
-  <!-- 首頁 -->
-  <section id="screen-home" class="screen active">
-    <div class="split poster" id="poster">
-      <div class="panel far" id="poster-far"></div>
-      <div class="panel near" id="poster-near"></div>
-      <h1 class="band">超人對戰怪獸</h1>
-    </div>
-    <div class="home-pad">
-      <div class="diff-row" id="diff-row" role="group" aria-label="電腦難度">
-        <button data-diff="easy">簡單</button>
-        <button data-diff="normal">普通</button>
-        <button data-diff="hard">困難</button>
-      </div>
-      <button id="btn-single" class="go">單人挑戰</button>
-      <button id="btn-multi" class="alt">雙人同機</button>
-      <button id="btn-help" class="link">玩法說明</button>
-      <div id="records" hidden>
-        <p id="streak-line"></p>
-        <h2>角色勝率</h2>
-        <ol id="winrate-list"></ol>
-        <h2>最近 10 場</h2>
-        <ol id="recent-list"></ol>
-      </div>
-      <p class="note">角色名稱與數值為原創，角色圖片由使用者提供。</p>
-    </div>
-  </section>
-
-  <!-- 選角：上方雙方大圖，下方角色格 -->
-  <section id="screen-select" class="screen">
-    <div id="versus">
-      <div class="side left" id="side-0"></div>
-      <div class="side right" id="side-1"></div>
-      <b id="vs">VS</b>
-      <button id="sel-back" class="corner">返回</button>
-    </div>
-    <h2 id="sel-title"></h2>
-    <div id="sel-grid"></div>
-    <div id="sel-detail" aria-live="polite"></div>
-    <div class="dock"><button id="sel-go" class="go"></button></div>
-  </section>
-
-  <!-- 對戰 -->
-  <section id="screen-battle" class="screen">
-    <div id="stage">
-      <canvas id="view" aria-label="對戰畫面"></canvas>
-      <div id="hud">
-        <div class="hud left" id="hud-0"></div>
-        <div id="clock"><b>99</b></div>
-        <div class="hud right" id="hud-1"></div>
-      </div>
-      <div class="note-side left" id="say-0"></div><div class="note-side right" id="say-1"></div>
-      <div class="power left" id="pow-0"><i></i><i></i><i></i></div><div class="power right" id="pow-1"><i></i><i></i><i></i></div>
-      <div id="cutin" aria-hidden="true"><div class="cut-img"></div><b></b></div>
-      <div id="banner" aria-live="polite"></div>
-      <button id="btn-menu" aria-label="選單"><i></i><i></i></button>
-    </div>
-    <div id="pads"></div>
-    <p id="keys"></p>
-  </section>
-
-  <!-- 結算 -->
-  <section id="screen-result" class="screen">
-    <div id="result-art"></div>
-    <div id="result-body">
-      <h2 id="result-title"></h2>
-      <p id="result-text"></p>
-      <button id="btn-rematch" class="go">再來一場</button>
-      <div class="two"><button id="btn-reselect" class="alt">換角色</button><button id="btn-home" class="alt">回首頁</button></div>
-    </div>
-  </section>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090e16">
+<title>超人對戰怪獸｜MILI 2</title>
+<link rel="stylesheet" href="style.css?v=15">
+<main>
+<header><h1><svg viewBox="0 0 40 40" width="38" fill="#ffd343"><path d="M1 7h9l10 16L30 7h9L20 37zM14 4h12l-6 11z"/></svg>超人對戰怪獸</h1>
+<div class="tabs"><button id="solo">單人挑戰</button><button id="duo">雙人同機</button></div>
+<button id="sound" aria-label="切換音效"></button><button id="help" aria-label="操作說明">?</button></header>
+<section id="arena">
+<div id="left" class="side"></div><div id="right" class="side"></div>
+<div class="slash"></div><div id="vs">VS</div>
+<div id="hud"></div><div id="beam"></div><div id="fx"></div><div id="banner"></div><div id="damage"></div>
+<div id="status"></div>
+</section>
+<section id="controls"></section>
 </main>
-
-<dialog id="menu-dialog" aria-label="對戰選單"><div class="stack">
-  <button id="menu-close" class="go">繼續對戰</button>
-  <button id="btn-help2" class="alt">玩法說明</button>
-  <button id="btn-sound" class="alt"></button>
-  <button id="btn-restart" class="alt">重新開局</button>
-  <button id="btn-change" class="alt">換角色</button>
-  <button id="btn-home-battle" class="alt">回首頁</button>
-</div></dialog>
-<dialog id="help-dialog"><div class="stack">
-  <h2>玩法說明</h2>
-  <p>三戰兩勝，每局 99 秒。時間到時，剩餘血量比例高的一方獲勝。</p>
-  <dl>
-    <dt>移動</dt><dd>按住左右走動，連點兩下衝刺。</dd>
-    <dt>跳躍</dt><dd>可閃過必殺光線，空中按攻擊能飛踢。</dd>
-    <dt>輕攻</dt><dd>出手快，連按三下是三連擊。</dd>
-    <dt>重擊</dt><dd>出手慢、傷害高，會把對手打飛。可接在輕攻後面。</dd>
-    <dt>防禦</dt><dd>按住不放。普攻減傷 60%、必殺減傷 30%，護盾變紅代表快被破防。</dd>
-    <dt>必殺</dt><dd>集滿 3 格能量發動。打中、挨打、防禦都會累積能量。</dd>
-  </dl>
-  <p>試試看：輕攻、輕攻、重擊，再接必殺。趁對手出招時打中，傷害多 30%。</p>
-  <p>屬性依序剋制下一個，傷害 +15%；反過來 -10%。</p>
-  <p id="ring"></p>
-  <p class="kb">鍵盤 P1：A D 移動、W 跳、F 輕攻、G 重擊、S 防禦、R 必殺<br>鍵盤 P2：← → 移動、↑ 跳、J 輕攻、K 重擊、↓ 防禦、L 必殺<br>單人模式兩組按鍵都能用。</p>
-  <button id="help-close" class="go">知道了</button>
-</div></dialog>
-<script src="data.js"></script>
-<script src="fight.js"></script>
-<script src="stage.js"></script>
-<script src="game.js"></script>
-</body>
-</html>
+<dialog><article></article></dialog>
+<script src="game.js?v=15"></script></html>

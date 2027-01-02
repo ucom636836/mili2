@@ -1,203 +1,263 @@
-const $=id=>document.getElementById(id);
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-let mode='single', difficulty='normal', selSide=0, selIndex=0, pickHero=HEROES[0], pickMonster=MONSTERS[0];
-let game=null, wins=[0,0], round=1, recorded=false, sceneNo=0, best=0;
-let phase='off'; // off 不在對戰、intro 開場、fight 對打、end 局末演出
-let paused=false, matchId=0; // matchId：離開或重開時 +1，讓上一場還沒播完的流程自動停止
-function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); window.scrollTo(0,0); }
-function artHTML(c){ return `<img src="${c.img}" alt="${c.name}" draggable="false">`; }
-const panelHTML=c=>`<div class="art">${artHTML(c)}</div>`;
-
-// ---------- 音效（全部即時合成，無外部檔案） ----------
-let soundOn=true, ac=null, noiseBuf=null;
-function audio(){ try{ ac??=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }catch(e){ return null; } }
-function beep(f=320,d=.12,end=90,type='triangle',v=.14){ if(!soundOn||!audio()) return; const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime; o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(end,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(ac.destination); o.start(); o.stop(t+d); }
-function noise(d,f,end,v=.25){ if(!soundOn||!audio()) return; if(!noiseBuf){ noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate); const a=noiseBuf.getChannelData(0); for(let i=0;i<a.length;i++) a[i]=Math.random()*2-1; } const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime; s.buffer=noiseBuf; q.type='lowpass'; q.frequency.setValueAtTime(f,t); q.frequency.exponentialRampToValueAtTime(end,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); s.connect(q).connect(g).connect(ac.destination); s.start(0,Math.random()*.5); s.stop(t+d); }
-function vibrate(ms){ try{ navigator.vibrate&&navigator.vibrate(ms); }catch(e){} }
-
-// ---------- 本機紀錄 ----------
-const LS={get(k,d){try{const v=localStorage.getItem('mili2remake_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('mili2remake_'+k,JSON.stringify(v));}catch(e){}}};
-function streakInfo(){ return {cur:LS.get('streak',0), best:LS.get('best',0)}; }
-function renderStats(){
-  const stats=LS.get('stats',{}), all=[...HEROES,...MONSTERS];
-  const rows=all.filter(c=>stats[c.id]&&stats[c.id].games>0)
-    .map(c=>({name:c.name,color:c.color,...stats[c.id],rate:stats[c.id].wins/stats[c.id].games}))
-    .sort((a,b)=>b.rate-a.rate||b.wins-a.wins);
-  const recent=LS.get('recent',[]), st=streakInfo();
-  $('records').hidden=!rows.length&&!recent.length;
-  $('streak-line').textContent=st.best?(st.cur?`目前 ${st.cur} 連勝，`:'')+`最高 ${st.best} 連勝`:'';
-  $('winrate-list').innerHTML=rows.map(r=>`<li style="--glow:${r.color};--w:${Math.round(r.rate*100)}%"><span>${r.name}</span><i></i><span>${Math.round(r.rate*100)}%（${r.wins}/${r.games}）</span></li>`).join('');
-  $('recent-list').innerHTML=recent.map(r=>`<li><span>${r.p1} 對 ${r.p2}（${r.mode}）</span><b>${r.score} ${r.winner}勝</b></li>`).join('');
+const monsters=[["embraspine","焰脊巨龍",260,52,28,"蒼焰吐息"],["trihydra","三首金雷龍",245,56,24,"三重雷擊"],["lumimoth","鱗光天蛾",210,48,22,"鱗粉風暴"],["ironwyrm","鋼甲機龍",255,50,34,"零度冷凍砲"],["crystalord","星晶魔龍",235,58,25,"晶簇光束"],["galewing","赤翼風神",225,55,22,"音爆俯衝"],["spikeshell","棘甲背龍",275,46,36,"尖刺翻滾"],["abyssweb","深淵巨蛛",235,50,27,"天羅絲網"],["dustdemon","微塵甲魔",250,57,26,"微塵光線"],["islandape","島嶼巨猿",265,54,27,"雷霆巨拳"]];
+const monsterFx={embraspine:'#35c8ff',trihydra:'#ffd343',lumimoth:'#2ee6c8',ironwyrm:'#bfe9ff',crystalord:'#b46cff',galewing:'#ff7a3c',spikeshell:'#ffb347',abyssweb:'#7dff57',dustdemon:'#ff5a2e',islandape:'#ffe14d'}
+const heroes=[
+  [19941,'冰翼',240,57,25,'雙極螺旋砲'],
+  [19938,'鋼印',270,49,32,'鋼印光線'],
+  [19946,'晶刃',255,53,29,'晶核閃擊'],
+  [7368960,'夜刃',240,56,24,'夜刃斬擊'],
+  [7360191,'蒼電',250,54,26,'蒼電奔流'],
+  [7703646,'雷霆',265,50,30,'雷霆破空'],
+  [7701531,'星環',235,57,24,'星環脈衝'],
+  [7697935,'金翼',245,55,26,'金翼閃光'],
+  [7695782,'赤焰',230,59,22,'赤焰風暴'],
+  [7694348,'銀角',275,48,32,'銀河衝擊'],
+  [7350912,'曙光',255,53,28,'曙光裂空'],
+  [7341472,'紫曜',260,51,31,'紫曜光輪'],
+  [19897,'初光',255,54,27,'十字星光線']
+]
+const $=id=>document.getElementById(id), dialog=document.querySelector('dialog')
+let pair=[heroes[0],monsters[0]],multi=false,pick=0,playing=false,busy=false,turn,units,wins,epoch=0
+let audio,enabled=true
+function fx(freq=320,duration=.12,end=90){
+  if(!enabled||!window.AudioContext)return
+  try{
+    audio??=new AudioContext()
+    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
+    o.connect(g).connect(audio.destination)
+    o.type='triangle'
+    o.frequency.setValueAtTime(freq,t)
+    o.frequency.exponentialRampToValueAtTime(end,t+duration)
+    g.gain.setValueAtTime(.15,t)
+    g.gain.exponentialRampToValueAtTime(.001,t+duration)
+    o.start();o.stop(t+duration)
+  }catch{}
 }
-function recordSeries(winner){
-  if(recorded) return; recorded=true;
-  const pair=[pickHero,pickMonster], stats=LS.get('stats',{});
-  pair.forEach((c,i)=>{ const st=stats[c.id]??={wins:0,games:0}; st.games++; if(i===winner) st.wins++; });
-  LS.set('stats',stats);
-  const recent=LS.get('recent',[]);
-  recent.unshift({p1:pair[0].name,p2:pair[1].name,score:wins[0]+' : '+wins[1],winner:pair[winner].name,mode:mode==='single'?'單人':'雙人'});
-  LS.set('recent',recent.slice(0,10));
-  if(mode==='single'){ let {cur,best:top}=streakInfo(); cur=winner===0?cur+1:0; LS.set('streak',cur); LS.set('best',Math.max(top,cur)); }
+function soundIcon(){
+  $('sound').innerHTML='<svg width="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="'+(enabled?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>'
 }
-function renderPoster(){ $('poster-far').innerHTML=panelHTML(pick(MONSTERS)); $('poster-near').innerHTML=panelHTML(pick(HEROES)); }
-function goHome(){ renderStats(); renderPoster(); show('screen-home'); }
-
-// ---------- 首頁 ----------
-difficulty=LS.get('diff','normal');
-function renderDiff(){ document.querySelectorAll('#diff-row button').forEach(x=>{ const on=x.dataset.diff===difficulty; x.classList.toggle('active',on); x.setAttribute('aria-pressed',on); }); }
-$('diff-row').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; difficulty=b.dataset.diff; LS.set('diff',difficulty); renderDiff(); });
-$('btn-single').onclick=()=>{ mode='single'; startSelect(0); };
-$('btn-multi').onclick=()=>{ mode='multi'; startSelect(0); };
-$('btn-help').onclick=()=>$('help-dialog').showModal();
-$('help-close').onclick=()=>$('help-dialog').close();
-$('btn-single').onclick=()=>{ mode='single'; startSelect(0); };
-$('btn-multi').onclick=()=>{ mode='multi'; startSelect(0); };
-$('btn-help').onclick=()=>$('help-dialog').showModal();
-$('help-close').onclick=()=>$('help-dialog').close();
-$('ring').textContent=[...ELEMENT_RING,ELEMENT_RING[0]].join('＞');
-soundOn=LS.get('sound',true);
-function renderSound(){ $('btn-sound').textContent='音效：'+(soundOn?'開':'關'); }
-$('btn-sound').onclick=()=>{ soundOn=!soundOn; LS.set('sound',soundOn); renderSound(); };
-
-// ---------- 選角 ----------
-const list=()=>selSide===0?HEROES:MONSTERS;
-let rolling=false;
-function startSelect(side){ selSide=side; selIndex=Math.max(0,list().indexOf(side===0?pickHero:pickMonster)); rolling=false; renderSelect(); show('screen-select'); }
-function sideHTML(i,c,lit){ const el=$('side-'+i); if(!c){ el.className='side empty '+(i?'right':'left'); el.innerHTML=''; return; }
-  el.className='side '+(i?'right':'left')+(c.face===(i?1:-1)?' flip':'')+(lit?' lit':''); el.style.setProperty('--glow',c.color);
-  el.innerHTML=`${artHTML(c)}<b>${c.name}<small>${c.element}屬性</small></b>`; }
-function renderSelect(){
-  $('sel-title').textContent=selSide===0?(mode==='multi'?'P1 選擇超人':'選擇超人'):'P2 選擇怪獸';
-  $('sel-grid').innerHTML=list().map((c,i)=>`<button class="tile" data-i="${i}" style="--glow:${c.color}"><img src="${c.img}" alt=""><span>${c.name}</span></button>`).join('');
-  $('sel-go').textContent=selSide===0&&mode==='multi'?'確認，換 P2 選怪獸':'開始對戰'; $('sel-go').disabled=false;
-  if(selSide===0) sideHTML(1,null); else sideHTML(0,pickHero);
-  renderPick();
+soundIcon()
+$('sound').onclick=()=>{enabled=!enabled;soundIcon();fx()}
+function popup(title,body,action,fn){
+  if(dialog.open)dialog.close()
+  dialog.querySelector('article').innerHTML=`<h2>${title}</h2><p>${body}</p><div class="row"><button class="primary">${action}</button></div>`
+  dialog.querySelector('button').onclick=()=>{dialog.close();fn?.()}
+  dialog.oncancel=null
+  dialog.showModal()
 }
-function renderPick(){
-  const c=list()[selIndex];
-  document.querySelectorAll('#sel-grid .tile').forEach((t,i)=>{ t.classList.toggle('active',i===selIndex); t.setAttribute('aria-pressed',i===selIndex); });
-  sideHTML(selSide,c);
-  const a=selSide===1?elementAdvantage(c.element,pickHero.element):1, bar=(l,v,w)=>`<div>${l} ${v}<i style="--w:${Math.round(w*100)}%"></i></div>`;
-  $('sel-detail').style.setProperty('--glow',c.color);
-  $('sel-detail').innerHTML=`<div class="stats">${bar('HP',c.hp,c.hp/280)}${bar('攻',c.atk,(c.atk-35)/25)}${bar('防',c.def,c.def/38)}${bar('速',Math.round(c.spd*50),(c.spd-.6)/.65)}</div>
-    <p>必殺：<b>${c.ult}</b>${a>1?'，屬性剋制對手':a<1?'，屬性被對手剋制':''}</p><p>特性：${c.passiveText}</p>`;
+$('help').onclick=()=>popup('三戰兩勝','超人先手，每回合選一招。<br>普攻或防禦可獲得1 格能量。<br>防禦可減免下次普攻 60% 或必殺 30% 的傷害，效果不疊加。<br>集滿 3 格，施放 1.8 倍傷害的必殺技。<br><br>超人 A / S / D　怪獸 J / K / L<br>也可以用 1 / 2 / 3 出招。','知道了')
+const clips={
+  7360191:{idle:'19931.gif'},
+  7368960:{card:'19934.jpg',preview:'19934.jpg',idle:'19935.gif',charge:'19936.jpg',ult:'19937.gif'},
+  19938:{card:'19938.jpg',idle:'19939.gif',ult:'19940.gif'},
+  19941:{card:'19941.jpg',preview:'19942.jpg',idle:'19943.gif',charge:'19944.jpg',ult:'19945.gif'},
+  19946:{card:'19946.jpg',preview:'19947.jpg',idle:'19948.gif',guard:'19950.gif'},
+  19897:{card:'19897.jpg',idle:'19900.gif',strike:'19902.gif',charge:'19898.jpg',ult:'19899.gif'},
+  7694348:{card:'19906.jpg',preview:'19907.jpg',idle:'19908.gif',guard:'19894.jpg',windup:'19909.jpg',strike:'19910.gif',charge:'19895.jpg',ult:'19896.gif'},
+  7703646:{idle:'19903.gif',charge:'19904.jpg',ult:'19905.gif'},
+  7341472:{card:'19911.jpg',preview:'19912.jpg',idle:'19913.gif',ult:'19915.gif'},
+  7350912:{card:'19917.jpg',preview:'19918.jpg',idle:'19919.gif',charge:'19920.jpg',ult:'19921.gif'},
+  7695782:{card:'19923.jpg',idle:'19924.gif'}
 }
-$('sel-grid').addEventListener('click',e=>{ const t=e.target.closest('.tile'); if(!t||rolling) return; selIndex=+t.dataset.i; beep(520,.06,300); renderPick(); });
-$('sel-back').onclick=()=>{ matchId++; if(selSide===1) startSelect(0); else goHome(); };
-$('sel-go').onclick=async()=>{
-  if(rolling) return; audio();
-  if(selSide===0){ pickHero=HEROES[selIndex];
-    if(mode==='multi'){ startSelect(1); return; }
-    // 對手用輪盤揭曉
-    rolling=true; $('sel-go').disabled=true; const id=++matchId; let c=null;
-    for(let k=0;k<11;k++){ let n; do n=pick(MONSTERS); while(n===c); c=n; sideHTML(1,c); beep(300+k*40,.05,200); await wait(55+k*9); if(id!==matchId) return; }
-    pickMonster=c; sideHTML(1,c,true); beep(160,.4,60); vibrate(50); await wait(750); if(id!==matchId) return; rolling=false;
-  } else { pickMonster=MONSTERS[selIndex]; sideHTML(1,pickMonster,true); const id=++matchId; await wait(450); if(id!==matchId) return; }
-  sceneNo=Math.floor(Math.random()*3); startMatch();
-};
-
-// ---------- 對戰流程 ----------
-const sideName=i=>i===0?'P1':(mode==='multi'?'P2':'電腦');
-function leaveMatch(){ matchId++; phase='off'; paused=false; game=null; banner(''); $('cutin').className=''; $('say-0').innerHTML=$('say-1').innerHTML=''; release(); }
-function banner(text,cls=''){ $('banner').className=cls; $('banner').innerHTML=text?`<b>${text}</b>`:''; }
-async function startMatch(){
-  leaveMatch(); const id=matchId; wins=[0,0]; round=1; recorded=false; best=0; show('screen-battle'); buildPads();
-  game=new Fight(pickHero,pickMonster); buildHud(); await Stage.setup(game,sceneNo); if(id!==matchId) return; startRound(id);
+function media(file){
+  return 'motion/'+file
 }
-async function startRound(id){
-  const carry=game.f.map(f=>f.m); game=new Fight(pickHero,pickMonster); game.f.forEach((f,i)=>f.m=round>1?Math.min(2,carry[i]):0);
-  Stage.reset(game); phase='intro'; hudNow=[{},{}]; renderHud(); beep(700,.5,120,'sine',.08);
-  await wait(560); if(id!==matchId) return; Stage.splash(-170,1.8); Stage.splash(170,1.8); Stage.jolt(14); noise(.5,900,120,.3); vibrate(50);
-  await wait(420); if(id!==matchId) return; banner('ROUND '+round); beep(220,.3,200,'sawtooth',.07);
-  await wait(900); if(id!==matchId) return; banner('FIGHT!','fight'); beep(330,.5,660,'sawtooth',.09); vibrate(40); phase='fight'; release();
-  await wait(620); if(id!==matchId) return; banner('');
+function sprite(id,card=false){
+  const file=card?clips[id]?.card:clips[id]?.idle
+  if(file)return `<img class="portrait" alt="" draggable="false" src="${media(file)}">`
+  return `<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
 }
-async function endRound(){
-  const id=matchId; phase='end'; best=Math.max(best,game.f[0].best); const w=game.winner;
-  banner(game.timeUp?'時間到':'K.O.','ko'); noise(.9,1400,60,.4); beep(110,.9,34,'sawtooth',.16); vibrate([80,60,160]);
-  if(w!==null) wins[w]++; renderHud();
-  await wait(1900); if(id!==matchId) return;
-  if(w===null){ banner('平手'); await wait(1000); if(id!==matchId) return; banner(''); startRound(id); return; }
-  banner(''); if(wins[w]>=2){ showResult(w); return; }
-  round++; startRound(id);
+function frame(n){
+  const id=pair[0][0],clip=clips[id]
+  if(clip){
+    const art=$('left').querySelector('.art')
+    const file=[clip.preview||clip.idle,clip.idle,clip.strike,clip.charge,clip.ult,clip.ult,clip.guard||clip.idle,clip.windup][n]
+    if(file||id<70000){
+      const url=media(file||clip.idle)
+      let img=art.querySelector('img')
+      if(!img){
+        img=new Image()
+        img.className='portrait'
+        art.replaceChildren(img)
+      }
+      if(img.getAttribute('src')!==url)img.src=url
+      img.classList.toggle('mirror',file!=='19895.jpg'&&file!=='19896.gif')
+      return
+    }
+    if(!art.querySelector('.sprite'))art.innerHTML=`<div class="sprite" style="background-image:url(assets/179784${id}.webp)"></div>`
+  }
+  const s=$('left').querySelector('.sprite')
+  s.style.backgroundPosition=String(n%3*50)+'% '+(n>2?100:0)+'%'
+  s.style.transform='translateX(-50%) scaleX('+([7695782,7368960].includes(pair[0][0])&&n>=4?-1:1)+')'
 }
-function showResult(w){
-  recordSeries(w); leaveMatch(); const c=[pickHero,pickMonster][w], lose=mode==='single'&&w===1, st=streakInfo();
-  $('result-title').textContent=mode==='single'?(lose?'敗北':'勝利'):(w===0?'P1 獲勝':'P2 獲勝'); $('result-title').classList.toggle('lose',lose);
-  $('result-art').innerHTML=artHTML(c);
-  $('result-text').textContent=`${c.name}以 ${wins[w]} : ${wins[1-w]} 拿下這場對戰。${best>1?(mode==='single'?'你的':'P1 ')+`最高 ${best} 連擊。`:''}`+(mode==='single'&&!lose?`目前 ${st.cur} 連勝，最高 ${st.best} 連勝。`:'');
-  show('screen-result');
+function stats(){
+  try{return JSON.parse(localStorage.getItem('mili2.results')||'[]')}catch{return []}
 }
-
-// ---------- HUD ----------
-let hudNow=[{},{}], sayT=[0,0];
-function buildHud(){ [pickHero,pickMonster].forEach((c,i)=>{ const h=$('hud-'+i); h.className='hud '+(i?'right':'left')+(c.face===(i?1:-1)?' flip':''); h.style.setProperty('--glow',c.color);
-  h.innerHTML=`<div class="face" style="background-image:url('${c.img}')"></div><div><div class="hp"><i></i><b></b></div><div class="nm"><span>${c.name}</span><span class="wins"><i></i><i></i></span></div></div>`; $('pow-'+i).style.setProperty('--glow',c.color); }); }
-function renderHud(){ if(!game) return; game.f.forEach((f,i)=>{ const n=hudNow[i], h=$('hud-'+i), pct=Math.max(0,f.hp/f.max*100), m=Math.floor(f.m*50), w=wins[i];
-    if(n.hp!==pct){ n.hp=pct; const q=h.querySelector('.hp'); q.style.setProperty('--w',pct+'%'); q.classList.toggle('low',pct<=30); }
-    if(n.w!==w){ n.w=w; h.querySelectorAll('.wins i').forEach((x,k)=>x.classList.toggle('on',k<w)); }
-    if(n.m!==m){ n.m=m; const p=$('pow-'+i), full=f.m>=3; p.classList.toggle('full',full); p.querySelectorAll('i').forEach((x,k)=>x.style.setProperty('--w',Math.max(0,Math.min(1,f.m-k))*100+'%')); document.querySelectorAll(`.k[data-k=ult][data-p="${i}"]`).forEach(x=>x.classList.toggle('ready',full)); } });
-  const t=Math.max(0,Math.ceil(game.time/60)); if(hudNow.t!==t){ hudNow.t=t; $('clock').firstElementChild.textContent=t; $('clock').classList.toggle('hurry',t<=10); if(t<=10&&t>0&&phase==='fight') beep(880,.07,800); } }
-function say(i,combo,extra){ const el=$('say-'+i); el.innerHTML=(combo>1?`<em><b>${combo}</b> 連擊</em>`:'')+(extra?`<small>${extra}！</small>`:''); sayT[i]=75; }
-function hear(e){
-  if(e.t==='swing') noise(.09,e.mv==='hv'?1800:3200,500,.07);
-  if(e.t==='hit'){ noise(e.big?.24:.12,e.big?2200:3600,120,e.big?.4:.26); beep(e.big?150:230,e.big?.22:.1,45,'square',.1); vibrate(e.big?45:15); if(e.combo>1||e.extra) say(e.by,e.combo,e.extra); }
-  if(e.t==='block'){ beep(620,.1,300,'square',.06); if(e.br){ noise(.4,5000,300,.3); beep(900,.4,90,'square',.1); } }
-  if(e.t==='miss') beep(700,.12,1200,'sine',.08); if(e.t==='jump') beep(240,.14,420,'sine',.08); if(e.t==='land') noise(.2,700,120,e.big?.3:.12);
-  if(e.t==='ult'){ const f=game.f[e.i], c=$('cutin'); c.className=(e.i?'right':'')+(f.c.face!==f.dir?' flip':''); c.style.setProperty('--glow',f.c.color); c.querySelector('.cut-img').style.backgroundImage=`url("${f.c.img}")`; c.querySelector('b').textContent=f.c.ult; void c.offsetWidth; c.classList.add('show'); beep(110,.95,880,'sawtooth',.08); vibrate(80); setTimeout(()=>{ c.classList.remove('show'); if(phase!=='off'){ noise(.8,5000,200,.28); beep(90,.8,50,'sawtooth',.14); } },970); }
+function record(){
+  const entry={hero:pair[0][1],monster:pair[1][1],score:wins.join(' : '),mode:multi?'同機':'單人'}
+  try{localStorage.setItem('mili2.results',JSON.stringify([entry,...stats()].slice(0,10)))}catch{}
 }
-
-// ---------- 主迴圈：邏輯固定 60 步／秒，畫面跟著螢幕更新 ----------
-let last=0, acc=0;
-function loop(now){
-  requestAnimationFrame(loop); const dt=Math.min(.1,(now-last)/1000); last=now; if(phase==='off'||!game||paused) return;
-  acc+=dt*(phase==='end'&&!game.timeUp?.42:1); let n=0;
-  if(Stage.intro<1) Stage.intro=Math.min(1,Stage.intro+dt*1.7);
-  while(acc>=1/60&&n++<5){ acc-=1/60; if(phase==='intro') continue; if(phase==='fight'){ applyHold(); if(mode==='single') think(game,1,difficulty); } game.step(); for(const i of [0,1]) if(sayT[i]&&!--sayT[i]) $('say-'+i).innerHTML=''; if(game.over&&phase==='fight') endRound(); }
-  if(n>5) acc=0; renderHud(); const ev=Stage.frame(); if(ev) ev.forEach(hear);
+function historyPanel(){
+  const rows=stats()
+  popup('最近 10 場',rows.length?'':'完成一場三戰兩勝後，這裡會顯示比分。','返回')
+  dialog.querySelector('p').innerText=rows.length?rows.map(r=>[r.mode,r.hero,r.score,r.monster].join('　')).join('\n'):dialog.querySelector('p').innerText
 }
-requestAnimationFrame(loop);
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&phase==='fight') openMenu(); });
-
-// ---------- 輸入：觸控（可同時多指、可滑動換鍵）與鍵盤 ----------
-const held=[{},{}], tap=[{},{}], fingers=new Map();
-function release(){ held[0]={}; held[1]={}; fingers.clear(); document.querySelectorAll('.k.on').forEach(x=>x.classList.remove('on')); }
-function applyHold(){ const n=mode==='multi'?2:1; for(let i=0;i<n;i++) for(const k of ['left','right','guard']) game.f[i].hold[k]=!!held[i][k]; }
-function down(i,k){ if(held[i][k]) return; held[i][k]=true; if(phase!=='fight'||!game||paused) return;
-  const b={light:'l',heavy:'h',ult:'u',jump:'j'}[k]; if(b) game.press(i,b);
-  if(k==='left'||k==='right'){ const t=performance.now(); if(tap[i].k===k&&t-tap[i].t<260) game.press(i,'d',k==='left'?-1:1); tap[i]={k,t}; } }
-function up(i,k){ held[i][k]=false; }
-const ARROW={left:'M21 5v20L6 15z',right:'M9 5v20l15-10z',jump:'M5 21h20L15 6z'}, LABEL={left:'左移',right:'右移',jump:'跳躍',light:'輕攻',heavy:'重擊',guard:'防禦',ult:'必殺'};
-const key=(p,k)=>`<div class="k" role="button" aria-label="${LABEL[k]}" data-p="${p}" data-k="${k}">${ARROW[k]?`<svg viewBox="0 0 30 30"><path d="${ARROW[k]}"/></svg>`:LABEL[k]}</div>`;
-function buildPads(){ const P=$('pads'); P.className=mode==='multi'?'two':'';
-  P.innerHTML=mode==='multi'?[0,1].map(p=>`<div class="side-pad"><p>${sideName(p)} ${p?pickMonster.name:pickHero.name}</p>${['left','jump','right','light','heavy','guard','ult'].map(k=>key(p,k)).join('')}</div>`).join('')
-    :`<div class="pad move">${key(0,'jump')}${key(0,'left')}${key(0,'right')}</div><div class="pad hit">${key(0,'light')}${key(0,'heavy')}${key(0,'guard')}${key(0,'ult')}</div>`;
-  $('keys').textContent=mode==='multi'?'P1：A D 移動　W 跳　F 輕攻　G 重擊　S 防禦　R 必殺　　P2：← → 移動　↑ 跳　J 輕攻　K 重擊　↓ 防禦　L 必殺':'A D 移動　W 跳　S 防禦　J 輕攻　K 重擊　L 必殺　（方向鍵也可以）'; }
-function touch(id,el){ const old=fingers.get(id); if(old===el) return; if(old){ old.classList.remove('on'); up(+old.dataset.p,old.dataset.k); } if(el){ el.classList.add('on'); fingers.set(id,el); down(+el.dataset.p,el.dataset.k); } else fingers.delete(id); }
-$('pads').addEventListener('pointerdown',e=>{ const k=e.target.closest('.k'); if(!k) return; e.preventDefault(); audio(); try{ k.releasePointerCapture(e.pointerId); }catch(_){} touch(e.pointerId,k); });
-addEventListener('pointermove',e=>{ if(!fingers.has(e.pointerId)) return; const t=document.elementFromPoint(e.clientX,e.clientY), k=t&&t.closest?t.closest('.k'):null; if(k) touch(e.pointerId,k); });
-for(const t of ['pointerup','pointercancel']) addEventListener(t,e=>{ if(fingers.has(e.pointerId)) touch(e.pointerId,null); });
-$('screen-battle').addEventListener('contextmenu',e=>e.preventDefault());
-$('screen-battle').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-const KEYS={KeyA:[0,'left'],KeyD:[0,'right'],KeyW:[0,'jump'],KeyS:[0,'guard'],KeyF:[0,'light'],KeyG:[0,'heavy'],KeyR:[0,'ult'],ArrowLeft:[1,'left'],ArrowRight:[1,'right'],ArrowUp:[1,'jump'],ArrowDown:[1,'guard'],KeyJ:[1,'light'],KeyK:[1,'heavy'],KeyL:[1,'ult']};
-addEventListener('keydown',e=>{ if(phase==='off'||document.querySelector('dialog[open]')) return; if(e.code==='Escape'){ e.preventDefault(); openMenu(); return; } const k=KEYS[e.code]; if(!k||e.ctrlKey||e.metaKey) return; e.preventDefault(); if(!e.repeat) down(mode==='multi'?k[0]:0,k[1]); });
-addEventListener('keyup',e=>{ const k=KEYS[e.code]; if(k) up(mode==='multi'?k[0]:0,k[1]); });
-addEventListener('blur',release);
-
-// ---------- 選單（開啟時暫停） ----------
-const menu=$('menu-dialog');
-function openMenu(){ if(phase==='off'||menu.open) return; if(phase!=='fight') return; paused=true; release(); menu.showModal(); }
-$('btn-menu').onclick=openMenu;
-$('menu-close').onclick=()=>menu.close();
-menu.addEventListener('close',()=>{ paused=false; });
-$('btn-help2').onclick=()=>$('help-dialog').showModal();
-$('btn-restart').onclick=()=>{ menu.close(); startMatch(); };
-$('btn-change').onclick=()=>{ menu.close(); leaveMatch(); startSelect(0); };
-$('btn-home-battle').onclick=()=>{ menu.close(); leaveMatch(); goHome(); };
-$('btn-rematch').onclick=()=>startMatch();
-$('btn-reselect').onclick=()=>startSelect(0);
-$('btn-home').onclick=goHome;
-renderDiff(); renderSound(); renderStats(); renderPoster();
-try{ document.fonts.load('400 40px Dela','K.O.0123'); document.fonts.load('900 40px NotoTCBlack','破防閃避'); }catch(e){}
-window.__game={get g(){return game},get wins(){return wins},get phase(){return phase}}; // 測試用
+function render(){
+  $('solo').classList.toggle('active',!multi)
+  $('duo').classList.toggle('active',multi)
+  $('solo').disabled=$('duo').disabled=playing
+  $('vs').style.display=playing?'none':''
+  pair.forEach(([id,name,hp,atk,def,ult],i)=>{
+    $(i?'right':'left').innerHTML=(i?`<div class="art mon" style="--glow:${monsterFx[id]||'#ff7961'}"><img class="monster-img" src="images/${id}.webp" alt="${name}" draggable="false"><div class="monster-aura"></div><div class="monster-shadow"></div></div>`:`<div class="art">${sprite(id)}</div>`)+(playing?'':`<div class="info"><div class="tag">${i?multi?'P2':'CPU · 隨機':'P1'} / ${i?'怪獸':'超人'}</div><div class="name">${name}</div><div class="stats">HP ${hp}　攻 ${atk}　防 ${def}</div></div>`)
+  })
+  frame(playing?1:0)
+}
+function choose(i=0){
+  epoch++;playing=false;pick=i
+  $('hud').textContent=$('status').textContent=$('damage').textContent=''
+  render()
+  const list=i?monsters:heroes
+  $('controls').innerHTML=`<div class="bar"><b>選擇${i?'怪獸':'超人'}</b><small>必殺技　${pair[i][5]}</small></div>
+  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp);--glow:'+(monsterFx[id]||'#ff7961'):''}">${i?'':sprite(id,true)}<span>${name}</span></button>`).join('')}</div>
+  <div class="row"><button id="history">戰績</button>${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
+  document.querySelectorAll('.tile').forEach((el,j)=>el.onclick=()=>{fx();pair[i]=list[j];choose(i)})
+  $('history').onclick=historyPanel
+  if(i)$('back').onclick=()=>choose()
+  $('go').onclick=()=>{fx(400,.18,850);if(multi&&!i)choose(1);else start()}
+}
+$('solo').onclick=()=>{multi=false;choose()}
+$('duo').onclick=()=>{multi=true;choose()}
+function start(){
+  const clip=clips[pair[0][0]]
+  if(clip)for(const file of Object.values(clip)){
+    const img=new Image()
+    img.src=media(file)
+  }
+  if(!multi)pair[1]=monsters[Math.floor(Math.random()*monsters.length)]
+  wins=[0,0];playing=true;round()
+}
+function round(){
+  epoch++;turn=0;busy=false
+  units=pair.map(([,name,hp,atk,def,ult])=>({name,hp,max:hp,atk,def,ult,en:0,guard:false}))
+  render()
+  for(const [id,dir] of [['left',-1],['right',1]])$(id).querySelector('.art').animate([{transform:`translateX(${dir*16}%) scale(1.06)`,filter:'brightness(1.7)'},{transform:'translateX(0) scale(1)',filter:'none'}],{duration:620,easing:'cubic-bezier(.17,.84,.44,1)'})
+  banner('第 '+(1+wins[0]+wins[1])+' 局　FIGHT!',fxColor(1),900)
+  controls()
+}
+function hud(){
+  const panel=i=>{
+    let u=units[i]
+    return `<div class="health ${u.hp<=u.max*.3?'low':''}">${u.name}　${u.hp}/${u.max}<progress value="${u.hp}" max="${u.max}"></progress><span class="energy">${'◆'.repeat(u.en)+'◇'.repeat(3-u.en)}</span>${u.guard?' 防禦':''}</div>`
+  }
+  $('hud').innerHTML=panel(0)+`<center>第${1+wins[0]+wins[1]}局<br>${wins.join(' : ')}</center>`+panel(1)
+}
+function controls(){
+  $('arena').dataset.turn=turn
+  hud()
+  let u=units[turn],cpu=turn&&!multi
+  $('status').textContent=(cpu?'電腦':turn?'P2':'P1')+' · '+u.name+(cpu?' 思考中':' 出招')
+  $('controls').innerHTML=`<div class="actions"><button>普攻<small>能量 +1</small></button><button>防禦<small>減傷 · 能量 +1</small></button><button>必殺技<small>${u.ult} · ${u.en}/3</small></button></div><div class="row"><button id="exit">退出對戰</button><button id="restart">重新開局</button></div>`
+  document.querySelectorAll('.actions button').forEach((el,j)=>{el.disabled=!!cpu||j===2&&u.en<3;el.onclick=()=>move(j)})
+  $('exit').onclick=()=>choose()
+  $('restart').onclick=start
+  if(cpu){
+    const token=epoch
+    setTimeout(()=>{if(token===epoch)move(u.en===3?2:!u.guard&&units[0].en===3&&Math.random()<.65?1:0)},650)
+  }
+}
+const sleep=t=>new Promise(resolve=>setTimeout(resolve,t))
+function fxColor(side){return side?monsterFx[pair[1][0]]||'#ff7961':'#69e6ff'}
+function burst(side,color,count=16){
+  const box=$('fx')
+  for(let n=0;n<count;n++){
+    const el=document.createElement('i');el.className='particle';el.style.setProperty('--glow',color)
+    el.style.left=(side?72:24)+'%';el.style.top='46%';box.append(el)
+    const ang=Math.random()*Math.PI*2,dist=60+Math.random()*150
+    el.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist*.62-24}px) scale(.15)`,opacity:0}],{duration:520+Math.random()*320,easing:'cubic-bezier(.17,.84,.44,1)'}).onfinish=()=>el.remove()
+  }
+}
+function claw(side,color){
+  const box=$('fx')
+  for(let n=0;n<3;n++){
+    const el=document.createElement('i');el.className='claw-line';el.style.setProperty('--glow',color)
+    el.style.left=(side?58:9)+'%';el.style.top=(34+n*11)+'%';box.append(el)
+    const flip=side?1:-1
+    el.animate([{transform:`rotate(${flip*-24}deg) scaleX(0)`,opacity:0},{transform:`rotate(${flip*-24}deg) scaleX(1)`,opacity:1,offset:.35},{transform:`translateX(${flip*46}px) rotate(${flip*-24}deg) scaleX(1)`,opacity:0}],{duration:430,delay:n*55,easing:'ease-out'}).onfinish=()=>el.remove()
+  }
+}
+function shieldFx(side,color){
+  const el=document.createElement('i');el.className='shield-ring';el.style.setProperty('--glow',color)
+  el.style.left=(side?57:3)+'%';el.style.top='16%';$('fx').append(el)
+  el.animate([{transform:'scale(.72)',opacity:0},{transform:'scale(1)',opacity:.95,offset:.35},{transform:'scale(1.1)',opacity:0}],{duration:680,easing:'ease-out'}).onfinish=()=>el.remove()
+}
+function banner(text,color='#ffda4e',ms=850){
+  const el=$('banner');el.textContent=text;el.style.setProperty('--glow',color)
+  el.animate([{transform:'translate(-50%,-50%) scale(2.4) rotate(-4deg)',opacity:0},{transform:'translate(-50%,-50%) scale(1) rotate(-2deg)',opacity:1,offset:.28},{transform:'translate(-50%,-50%) scale(1.04) rotate(-2deg)',opacity:1,offset:.75},{transform:'translate(-50%,-62%) scale(1.1) rotate(-2deg)',opacity:0}],{duration:ms,easing:'cubic-bezier(.17,.84,.44,1)'})
+}
+async function move(j){
+  if(!playing||busy)return
+  let a=units[turn],b=units[1-turn],special=j===2
+  if(special&&a.en<3)return
+  busy=true
+  const token=epoch
+  document.querySelectorAll('#controls button').forEach(el=>el.disabled=true)
+  $('status').textContent=a.name+' · '+['普攻','防禦',a.ult][j]
+  a.en=special?0:Math.min(3,a.en+1)
+  let [src,dst]=turn?[$('right'),$('left')]:[$('left'),$('right')]
+  if(!turn){
+    const clip=clips[pair[0][0]]
+    if(j===0&&clip?.windup){frame(7);await sleep(120)}
+    if(!special)frame(j===1?(clip?6:3):2)
+  }
+  if(j===1){
+    a.guard=true;fx(230,.3,800);shieldFx(turn,fxColor(turn))
+    src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
+  }else{
+    if(special){
+      fx(160,.4,1100);banner(a.ult,fxColor(turn),780)
+      const art=src.querySelector('.art');art.classList.add('charging')
+      for(let n of [3,4,5]){await sleep(125);if(!turn)frame(n)}
+      art.classList.remove('charging')
+      const beam=$('beam'),color=fxColor(turn)
+      beam.style.background='white';beam.style.boxShadow=`0 0 10px 8px ${color},0 0 44px 16px ${color}`
+      beam.animate([{transform:`translate(-50%,-50%) scaleX(${turn?-.15:.15})`,opacity:1},{transform:`translate(-50%,-50%) scaleX(${turn?-1:1})`,opacity:1,offset:.45},{transform:`translate(-50%,-50%) scaleX(${turn?-1:1})`,opacity:0}],520)
+      burst(1-turn,color,22)
+    }else{
+      const dir=turn?-1:1
+      src.querySelector('.art').animate([{transform:'translateX(0) scale(1)'},{transform:`translateX(${-dir*3}%) scale(.98) rotate(${-dir*1.2}deg)`,offset:.22},{transform:`translateX(${dir*10}%) scale(1.15) rotate(${dir*1.8}deg)`,offset:.52},{transform:'translateX(0) scale(1)'}],460)
+      await sleep(175);claw(1-turn,fxColor(turn))
+    }
+    fx(special?220:120,.26,28)
+    const damage=Math.round((a.atk-b.def*.45)*(special?1.8:1)*(b.guard?(special ? .7 : .4):1))
+    b.hp=Math.max(0,b.hp-damage);b.guard=false
+    $('damage').style.left=turn?'25%':'75%'
+    $('damage').textContent='−'+damage
+    $('damage').animate([{transform:'translate(-50%,-50%) scale(.6) rotate(-4deg)',opacity:0},{transform:'translate(-50%,-80%) scale(1.18) rotate(2deg)',opacity:1,offset:.4},{transform:'translate(-50%,-105%) scale(1)',opacity:1}],520)
+    burst(1-turn,fxColor(turn),special?10:14)
+    dst.querySelector('.art').animate([{transform:'translateX(0)'},{transform:`translateX(${turn?12:-12}px) rotate(${turn?1.4:-1.4}deg)`,filter:'brightness(2.6) saturate(.4)'},{transform:'translateX(-6px)'},{transform:'translateX(0)',filter:'none'}],430)
+    $('arena').animate([0,-6,5,-3,0].map(x=>({transform:'translateX('+x+'px)'})),220)
+  }
+  hud();await sleep(!turn&&special&&clips[pair[0][0]]?.ult?1250:520)
+  if(token!==epoch)return
+  $('damage').textContent=''
+  if(b.hp)frame(1)
+  if(!b.hp){
+    dst.querySelector('.art').classList.add('defeated');src.querySelector('.art').classList.add('winner');banner('K.O.!',fxColor(turn),1000);burst(1-turn,fxColor(turn),26);await sleep(820)
+    if(token!==epoch)return
+    wins[turn]++
+    const end=wins[turn]===2
+    if(end)record()
+    $('status').textContent=wins.join(' : ')
+    fx(390,.5,end?1200:780)
+    popup(a.name+(end?' 奪冠！':' 拿下一局！'),wins.join('　:　'),end?'重新選角':'下一局',end?()=>choose():round)
+    dialog.oncancel=e=>{e.preventDefault();dialog.querySelector('button').click()}
+    
+    return
+  }
+  turn=1-turn;busy=false;controls()
+}
+document.onkeydown=e=>{
+  if(e.repeat||!playing||busy||dialog.open||turn&&!multi)return
+  const k=e.key.toLowerCase(),j=Math.max('123'.indexOf(k),(turn?'jkl':'asd').indexOf(k))
+  if(j>=0)move(j)
+}
+choose()
