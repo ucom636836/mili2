@@ -111,3 +111,45 @@ header{height:52px;flex-wrap:nowrap;padding:0}.tabs{width:auto;order:0}.tabs but
 .tile{aspect-ratio:1}
 .tile span{font-size:10px}
 }
+
+/* v14：怪獸對戰動畫 */
+#arena:before{content:"";position:absolute;inset:-40% 0;z-index:2;pointer-events:none;opacity:.13;background:repeating-linear-gradient(105deg,transparent 0 26px,#bfe9ff 27px,transparent 28px 54px);animation:rainfall .55s linear infinite}
+@keyframes rainfall{to{transform:translate(-28px,54px)}}
+#hud,#status{z-index:6}
+#vs{z-index:4}
+#beam{z-index:3;border-radius:99px;pointer-events:none}
+#damage{z-index:5;pointer-events:none}
+#fx{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+#right .art.mon{background:#0b1724;animation:none}
+.monster-img{position:absolute;inset:-4% -7%;width:114%;height:108%;object-fit:cover;object-position:50% 20%;display:block;transform-origin:50% 82%;animation:monster-idle 3.4s ease-in-out infinite alternate;will-change:transform,filter}
+@keyframes monster-idle{
+ 0%{transform:translate(0,0) scale(1.03) rotate(-.45deg);filter:saturate(1.05) contrast(1.03) drop-shadow(0 0 6px var(--glow,#ff7961))}
+ 55%{transform:translate(-1.4%,-1.1%) scale(1.075) rotate(.25deg);filter:saturate(1.18) contrast(1.06) drop-shadow(0 0 18px var(--glow,#ff7961))}
+ 100%{transform:translate(-2.4%,.4%) scale(1.1) rotate(.65deg);filter:saturate(1.12) contrast(1.05) drop-shadow(0 0 12px var(--glow,#ff7961))}
+}
+.monster-aura{position:absolute;inset:8% -10% -12%;background:radial-gradient(ellipse at 50% 58%,var(--glow,#ff7961) 0,transparent 58%);opacity:.24;mix-blend-mode:screen;animation:aura-pulse 1.7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes aura-pulse{from{opacity:.14;transform:scale(.96)}to{opacity:.34;transform:scale(1.05)}}
+.monster-shadow{position:absolute;left:12%;right:4%;bottom:3%;height:9%;border-radius:50%;background:radial-gradient(ellipse,#000c,transparent 68%);filter:blur(5px);animation:shadow-breathe 3.4s ease-in-out infinite alternate;pointer-events:none}
+@keyframes shadow-breathe{from{transform:scaleX(.94);opacity:.75}to{transform:scaleX(1.04);opacity:1}}
+.art.mon.charging .monster-img{animation:monster-charge .13s linear infinite alternate}
+@keyframes monster-charge{
+ from{transform:translate(-1%,0) scale(1.09) rotate(-.7deg);filter:brightness(1.25) saturate(1.5) drop-shadow(0 0 26px var(--glow,#ff7961))}
+ to{transform:translate(-2.6%,-1.4%) scale(1.13) rotate(.7deg);filter:brightness(1.65) saturate(1.8) drop-shadow(0 0 42px var(--glow,#ff7961))}
+}
+.art.mon.charging .monster-aura{opacity:.55;animation-duration:.35s}
+.art.defeated{animation:defeat-fall 1.05s ease-in forwards}
+#right .art.defeated{animation-name:defeat-fall-right}
+@keyframes defeat-fall{to{transform:translateY(7%) rotate(-4deg) scale(.97);filter:grayscale(.85) brightness(.55);opacity:.72}}
+@keyframes defeat-fall-right{to{transform:translateY(7%) rotate(4deg) scale(.97);filter:grayscale(.85) brightness(.55);opacity:.72}}
+#fx .particle{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--glow,#fff);box-shadow:0 0 12px 3px var(--glow,#fff)}
+#fx .claw-line{position:absolute;width:34%;height:7px;border-radius:99px;background:linear-gradient(90deg,transparent,#fff 35%,var(--glow,#ffd343));box-shadow:0 0 16px 3px var(--glow,#ffd343);transform-origin:0 50%}
+#fx .shield-ring{position:absolute;width:44%;aspect-ratio:1;border:5px solid var(--glow,#69e6ff);border-radius:50%;box-shadow:0 0 28px var(--glow,#69e6ff),inset 0 0 34px var(--glow,#69e6ff);opacity:.9}
+.tile.mon{background-size:cover;background-position:50% 22%;transition:transform .18s,filter .18s,border-color .18s}
+.tile.mon:hover{transform:translateY(-3px) scale(1.025);filter:saturate(1.25) brightness(1.12)}
+.tile.mon.active{border-color:var(--glow,#ffda4e);box-shadow:0 0 18px var(--glow,#ffce37)}
+@media(max-width:720px){.monster-img{object-position:42% 18%}}
+@media(prefers-reduced-motion:reduce){
+ #arena:before,.monster-img,.monster-aura,.monster-shadow,.art{animation:none!important}
+}
+
+#arena:has(.health) .monster-img{inset:-2% -4%;width:108%;height:104%;object-position:60% 16%}

@@ -1,4 +1,5 @@
 const monsters=[["embraspine","焰脊巨龍",260,52,28,"蒼焰吐息"],["trihydra","三首金雷龍",245,56,24,"三重雷擊"],["lumimoth","鱗光天蛾",210,48,22,"鱗粉風暴"],["ironwyrm","鋼甲機龍",255,50,34,"零度冷凍砲"],["crystalord","星晶魔龍",235,58,25,"晶簇光束"],["galewing","赤翼風神",225,55,22,"音爆俯衝"],["spikeshell","棘甲背龍",275,46,36,"尖刺翻滾"],["abyssweb","深淵巨蛛",235,50,27,"天羅絲網"],["dustdemon","微塵甲魔",250,57,26,"微塵光線"],["islandape","島嶼巨猿",265,54,27,"雷霆巨拳"]];
+const monsterFx={embraspine:'#35c8ff',trihydra:'#ffd343',lumimoth:'#2ee6c8',ironwyrm:'#bfe9ff',crystalord:'#b46cff',galewing:'#ff7a3c',spikeshell:'#ffb347',abyssweb:'#7dff57',dustdemon:'#ff5a2e',islandape:'#ffe14d'}
 const heroes=[
   [19941,'冰翼',240,57,25,'雙極螺旋砲'],
   [19938,'鋼印',270,49,32,'鋼印光線'],
@@ -106,7 +107,7 @@ function render(){
   $('solo').disabled=$('duo').disabled=playing
   $('vs').style.display=playing?'none':''
   pair.forEach(([id,name,hp,atk,def,ult],i)=>{
-    $(i?'right':'left').innerHTML=(i?`<div class="art mon" style="background-image:url(images/${id}.webp)"></div>`:`<div class="art">${sprite(id)}</div>`)+(playing?'':`<div class="info"><div class="tag">${i?multi?'P2':'CPU · 隨機':'P1'} / ${i?'怪獸':'超人'}</div><div class="name">${name}</div><div class="stats">HP ${hp}　攻 ${atk}　防 ${def}</div></div>`)
+    $(i?'right':'left').innerHTML=(i?`<div class="art mon" style="--glow:${monsterFx[id]||'#ff7961'}"><img class="monster-img" src="images/${id}.webp" alt="${name}" draggable="false"><div class="monster-aura"></div><div class="monster-shadow"></div></div>`:`<div class="art">${sprite(id)}</div>`)+(playing?'':`<div class="info"><div class="tag">${i?multi?'P2':'CPU · 隨機':'P1'} / ${i?'怪獸':'超人'}</div><div class="name">${name}</div><div class="stats">HP ${hp}　攻 ${atk}　防 ${def}</div></div>`)
   })
   frame(playing?1:0)
 }
@@ -116,7 +117,7 @@ function choose(i=0){
   render()
   const list=i?monsters:heroes
   $('controls').innerHTML=`<div class="bar"><b>選擇${i?'怪獸':'超人'}</b><small>必殺技　${pair[i][5]}</small></div>
-  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp)':''}">${i?'':sprite(id,true)}<span>${name}</span></button>`).join('')}</div>
+  <div class="grid" style="--count:${list.length}">${list.map(([id,name])=>`<button class="tile ${i?'mon':''} ${id===pair[i][0]?'active':''}" style="${i?'background-image:url(images/'+id+'.webp);--glow:'+(monsterFx[id]||'#ff7961'):''}">${i?'':sprite(id,true)}<span>${name}</span></button>`).join('')}</div>
   <div class="row"><button id="history">戰績</button>${i?'<button id="back">重選超人</button>':''}<button id="go" class="primary">${multi&&!i?'選擇怪獸':'開始對戰'}　▶</button></div>`
   document.querySelectorAll('.tile').forEach((el,j)=>el.onclick=()=>{fx();pair[i]=list[j];choose(i)})
   $('history').onclick=historyPanel
@@ -160,6 +161,30 @@ function controls(){
   }
 }
 const sleep=t=>new Promise(resolve=>setTimeout(resolve,t))
+function fxColor(side){return side?monsterFx[pair[1][0]]||'#ff7961':'#69e6ff'}
+function burst(side,color,count=16){
+  const box=$('fx')
+  for(let n=0;n<count;n++){
+    const el=document.createElement('i');el.className='particle';el.style.setProperty('--glow',color)
+    el.style.left=(side?72:24)+'%';el.style.top='46%';box.append(el)
+    const ang=Math.random()*Math.PI*2,dist=60+Math.random()*150
+    el.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist*.62-24}px) scale(.15)`,opacity:0}],{duration:520+Math.random()*320,easing:'cubic-bezier(.17,.84,.44,1)'}).onfinish=()=>el.remove()
+  }
+}
+function claw(side,color){
+  const box=$('fx')
+  for(let n=0;n<3;n++){
+    const el=document.createElement('i');el.className='claw-line';el.style.setProperty('--glow',color)
+    el.style.left=(side?58:9)+'%';el.style.top=(34+n*11)+'%';box.append(el)
+    const flip=side?1:-1
+    el.animate([{transform:`rotate(${flip*-24}deg) scaleX(0)`,opacity:0},{transform:`rotate(${flip*-24}deg) scaleX(1)`,opacity:1,offset:.35},{transform:`translateX(${flip*46}px) rotate(${flip*-24}deg) scaleX(1)`,opacity:0}],{duration:430,delay:n*55,easing:'ease-out'}).onfinish=()=>el.remove()
+  }
+}
+function shieldFx(side,color){
+  const el=document.createElement('i');el.className='shield-ring';el.style.setProperty('--glow',color)
+  el.style.left=(side?57:3)+'%';el.style.top='16%';$('fx').append(el)
+  el.animate([{transform:'scale(.72)',opacity:0},{transform:'scale(1)',opacity:.95,offset:.35},{transform:'scale(1.1)',opacity:0}],{duration:680,easing:'ease-out'}).onfinish=()=>el.remove()
+}
 async function move(j){
   if(!playing||busy)return
   let a=units[turn],b=units[1-turn],special=j===2
@@ -176,30 +201,40 @@ async function move(j){
     if(!special)frame(j===1?(clip?6:3):2)
   }
   if(j===1){
-    a.guard=true;fx(230,.3,800)
+    a.guard=true;fx(230,.3,800);shieldFx(turn,fxColor(turn))
     src.animate([{filter:'brightness(1.8) saturate(1.8)'},{filter:'none'}],450)
   }else{
     if(special){
       fx(160,.4,1100)
+      const art=src.querySelector('.art');art.classList.add('charging')
       for(let n of [3,4,5]){await sleep(125);if(!turn)frame(n)}
-      $('beam').animate([{scale:'1',transform:'translate(-50%,-50%) scaleX(1)'},{transform:'translate(-50%,-50%) scaleX(1)',opacity:0}],450)
+      art.classList.remove('charging')
+      const beam=$('beam'),color=fxColor(turn)
+      beam.style.background='white';beam.style.boxShadow=`0 0 10px 8px ${color},0 0 44px 16px ${color}`
+      beam.animate([{transform:`translate(-50%,-50%) scaleX(${turn?-.15:.15})`,opacity:1},{transform:`translate(-50%,-50%) scaleX(${turn?-1:1})`,opacity:1,offset:.45},{transform:`translate(-50%,-50%) scaleX(${turn?-1:1})`,opacity:0}],520)
+      burst(1-turn,color,22)
     }else{
-      src.querySelector('.art').animate([{transform:'scale(1)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],390)
-      await sleep(175)
+      const dir=turn?-1:1
+      src.querySelector('.art').animate([{transform:'translateX(0) scale(1)'},{transform:`translateX(${dir*9}%) scale(1.14) rotate(${dir*1.6}deg)`,offset:.45},{transform:'translateX(0) scale(1)'}],430)
+      await sleep(175);claw(1-turn,fxColor(turn))
     }
     fx(special?220:120,.26,28)
     const damage=Math.round((a.atk-b.def*.45)*(special?1.8:1)*(b.guard?(special ? .7 : .4):1))
     b.hp=Math.max(0,b.hp-damage);b.guard=false
     $('damage').style.left=turn?'25%':'75%'
     $('damage').textContent='−'+damage
-    dst.animate([{filter:'brightness(3)'},{filter:'none'}],380)
+    $('damage').animate([{transform:'translate(-50%,-50%) scale(.6) rotate(-4deg)',opacity:0},{transform:'translate(-50%,-80%) scale(1.18) rotate(2deg)',opacity:1,offset:.4},{transform:'translate(-50%,-105%) scale(1)',opacity:1}],520)
+    burst(1-turn,fxColor(turn),special?10:14)
+    dst.querySelector('.art').animate([{transform:'translateX(0)'},{transform:`translateX(${turn?12:-12}px) rotate(${turn?1.4:-1.4}deg)`,filter:'brightness(2.6) saturate(.4)'},{transform:'translateX(-6px)'},{transform:'translateX(0)',filter:'none'}],430)
     $('arena').animate([0,-6,5,-3,0].map(x=>({transform:'translateX('+x+'px)'})),220)
   }
   hud();await sleep(!turn&&special&&clips[pair[0][0]]?.ult?1250:520)
   if(token!==epoch)return
   $('damage').textContent=''
-  frame(1)
+  if(b.hp)frame(1)
   if(!b.hp){
+    dst.querySelector('.art').classList.add('defeated');burst(1-turn,fxColor(turn),26);await sleep(720)
+    if(token!==epoch)return
     wins[turn]++
     const end=wins[turn]===2
     if(end)record()
